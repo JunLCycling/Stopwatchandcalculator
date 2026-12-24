@@ -1802,6 +1802,55 @@
     }
 
     window.addEventListener("load", initOfflineSupport);
+
+    // ===== 藍牙手把監聽（僅啟用 L / ZL） =====
+    const prevBtn = {};
+    let lastPadTrigger = 0;
+    const PAD_DEBOUNCE_MS = 250; // 防止手指微抖連按
+
+    const BTN_RECORD = 4; // L 鍵：紀錄時間
+    const BTN_UNDO = 6;   // ZL 鍵：復原
+
+    function isTimingActive() {
+      const finishOpen = document.getElementById('finishModal').classList.contains('open');
+      return state.currentPage === 3 && !finishOpen;
+    }
+
+    function pollGamepad() {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+
+      for (const pad of pads) {
+        if (!pad) continue;
+        const prev = prevBtn[pad.index] || {};
+        const now = performance.now();
+
+        [BTN_RECORD, BTN_UNDO].forEach(idx => {
+          const btn = pad.buttons[idx];
+          if (!btn) return;
+          const pressed = typeof btn === 'object' ? (btn.pressed || btn.value > 0.5) : btn > 0.5;
+          const wasPressed = Boolean(prev[idx]);
+
+          // 只在第三頁且「剛按下」的瞬間觸發
+          if (pressed && !wasPressed && isTimingActive()) {
+            if (now - lastPadTrigger >= PAD_DEBOUNCE_MS) {
+              lastPadTrigger = now;
+              if (idx === BTN_RECORD) {
+                recordTimestamp();
+              } else if (idx === BTN_UNDO) {
+                undoLastAction();
+              }
+            }
+          }
+          prev[idx] = pressed;
+        });
+
+        prevBtn[pad.index] = prev;
+      }
+
+      requestAnimationFrame(pollGamepad);
+    }
+
+    requestAnimationFrame(pollGamepad);
   </script>
 </body>
 </html>
