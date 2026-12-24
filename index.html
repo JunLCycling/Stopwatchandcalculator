@@ -1784,6 +1784,63 @@
     updateCalculations();
     updateSwHeader();
 
+    // ===== 藍牙手把監聽（防錯相容版，僅啟用 L / ZL） =====
+    (function () {
+      const prevBtn = {};
+      let lastPadTrigger = 0;
+      const PAD_DEBOUNCE_MS = 250;
+
+      const BTN_RECORD = 4; // L 鍵：紀錄時間
+      const BTN_UNDO = 6;   // ZL 鍵：復原
+
+      function findVisibleBtn(id, keywords) {
+        const byId = document.getElementById(id);
+        if (byId && byId.getBoundingClientRect().width > 0) return byId;
+        return Array.from(document.querySelectorAll('button')).find(
+          b => keywords.some(k => b.textContent.includes(k)) && b.getBoundingClientRect().width > 0
+        ) || null;
+      }
+
+      function pollGamepad() {
+        try {
+          const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+          const recordBtn = findVisibleBtn('btnRecordTime', ['紀錄', '記錄']);
+          const undoBtn = findVisibleBtn('btnUndo', ['復原']);
+          const modalOpen = Boolean(document.querySelector('.modal-backdrop.open'));
+          const now = performance.now();
+
+          for (const pad of pads) {
+            if (!pad) continue;
+            const prev = prevBtn[pad.index] || {};
+
+            [BTN_RECORD, BTN_UNDO].forEach(idx => {
+              const btn = pad.buttons[idx];
+              if (!btn) return;
+              const pressed = typeof btn === 'object' ? (btn.pressed || btn.value > 0.5) : btn > 0.5;
+              const wasPressed = Boolean(prev[idx]);
+
+              if (pressed && !wasPressed && recordBtn && !modalOpen && now - lastPadTrigger >= PAD_DEBOUNCE_MS) {
+                lastPadTrigger = now;
+                if (idx === BTN_RECORD) {
+                  recordBtn.click();
+                } else if (idx === BTN_UNDO && undoBtn && !undoBtn.disabled) {
+                  undoBtn.click();
+                }
+              }
+              prev[idx] = pressed;
+            });
+
+            prevBtn[pad.index] = prev;
+          }
+        } catch (err) {
+          // 忽略單次讀取異常，避免監聽迴圈中斷
+        }
+        requestAnimationFrame(pollGamepad);
+      }
+
+      requestAnimationFrame(pollGamepad);
+    })();
+
     // ==========================================
     // 8. Service Worker 離線快取註冊 (v7)
     // ==========================================
