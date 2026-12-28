@@ -3,34 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  
-  <!-- iOS / iPadOS 主畫面獨立全螢幕 PWA 設定 -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="齒比與碼錶" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#000000" />
-  <title>場地即時工具</title>
-
+  <meta name="apple-mobile-web-app-title" content="RoadTT" />
+  <meta name="theme-color" content="#0e1015" />
+  <title>RoadTT - 計時即時記錄</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <!-- 前端免後端 OCR 套件，用於掃描出發單 -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
   <style>
     :root {
-      --item-height: 34px;
-      --visible-items: 7;
-      --wheel-height: calc(var(--item-height) * var(--visible-items));
-      --pad-height: calc(var(--item-height) * 3);
-      --cyan: #32ade6;
-      --cyan-dim: rgba(50, 173, 230, 0.85);
-      --green: #30d158;
-      --yellow: #ffd60a;
-      --red: #e52521;
-      --grey-btn: #636366;
+      --bg-dark: #0e1015;
+      --bg-card: #1b1f29;
+      --bg-card-dim: #14171f;
+      --accent: #f59e0b;
+      --accent-bright: #fbbf24;
+      --accent-dark: #b45309;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --danger: #ef4444;
+      --gap-slower: #f87171;
+      --gap-faster: #4ade80;
+      --success: #22c55e;
+      --radius: 14px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
     }
 
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
-      -webkit-user-select: none;
+    }
+
+    input, select {
+      user-select: text;
     }
 
     html, body {
@@ -38,1754 +49,1791 @@
       padding: 0;
       width: 100%;
       height: 100%;
-      background-color: #000000;
-      color: #ffffff;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Display", "PingFang TC", "Helvetica Neue", sans-serif;
+      background-color: var(--bg-dark);
+      background-image:
+        radial-gradient(circle at 80% 18%, rgba(245, 158, 11, 0.12), transparent 45%),
+        radial-gradient(circle at 20% 85%, rgba(245, 158, 11, 0.08), transparent 45%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
       overflow: hidden;
+      touch-action: manipulation;
     }
 
     .app-container {
+      width: 100%;
+      height: 100%;
       display: flex;
       flex-direction: column;
-      max-width: 520px;
-      height: 100%;
-      margin: 0 auto;
-      padding: calc(env(safe-area-inset-top, 10px) + 6px) 16px calc(env(safe-area-inset-bottom, 10px) + 8px);
-      gap: 10px;
     }
 
-    /* 頂部導覽列（支援 3 個分頁且不換行） */
-    .top-bar {
+    .page {
+      display: none;
+      width: 100%;
+      height: 100%;
+      flex-direction: column;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      padding-left: var(--safe-left);
+      padding-right: var(--safe-right);
+    }
+
+    .page.active {
+      display: flex;
+    }
+
+    /* ===== 共用元件 ===== */
+    .page-title {
+      font-size: clamp(26px, 6vw, 36px);
+      font-weight: 800;
+      color: var(--accent-bright);
+      letter-spacing: 1px;
+      margin: 0;
+      text-align: center;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: linear-gradient(180deg, var(--accent-bright), var(--accent));
+      color: #111827;
+      border: none;
+      border-radius: 999px;
+      padding: 15px 24px;
+      font-size: 20px;
+      font-weight: 800;
+      cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
+      gap: 10px;
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.3);
+      transition: transform 0.08s ease, filter 0.1s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+      filter: brightness(0.95);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.08s ease, background 0.1s ease;
+    }
+
+    .btn-ghost:active {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .btn-ghost:disabled {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      padding: 12px 18px;
+    }
+
+    .footer-bar {
+      padding: 12px 18px 16px;
+      background: linear-gradient(180deg, rgba(14, 16, 21, 0), rgba(14, 16, 21, 0.95) 30%);
+    }
+
+    /* ===== 第一頁：設定頁 ===== */
+    #page1 .scroll-area,
+    #page1 .footer-bar {
+      max-width: 600px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .p1-header {
+      padding: 18px 18px 8px;
+    }
+
+    .field-group {
+      margin-bottom: 16px;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      gap: 10px;
+    }
+
+    .field-label {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: block;
+      margin-bottom: 8px;
+    }
+
+    .field-label-row .field-label {
+      margin-bottom: 0;
+    }
+
+    .scan-btn {
+      background: linear-gradient(180deg, var(--accent-bright), var(--accent));
+      color: #111827;
+      border: none;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 3px 10px rgba(245, 158, 11, 0.25);
+    }
+
+    .scan-btn:active {
+      transform: scale(0.96);
+    }
+
+    .input-white, .select-white {
+      width: 100%;
+      height: 50px;
+      background: #ffffff;
+      color: #111827;
+      border: none;
+      border-radius: 12px;
+      padding: 0 14px;
+      font-size: 18px;
+      font-weight: 700;
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    .select-wrap {
+      position: relative;
+    }
+
+    .select-wrap::after {
+      content: "▼";
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #334155;
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    .time-12h-row {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr 1fr;
       gap: 8px;
-      min-height: 36px;
+    }
+
+    .scan-status {
+      font-size: 13px;
+      color: var(--accent-bright);
+      margin-top: 6px;
+      min-height: 18px;
+    }
+
+    /* ===== 第二頁：出發名單 ===== */
+    .top-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px 6px;
+    }
+
+    .p2-container {
+      max-width: 760px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .p2-col-headers {
+      display: grid;
+      grid-template-columns: 94px 66px 1fr 48px;
+      gap: 8px;
+      padding: 6px 18px;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .roster-row {
+      display: grid;
+      grid-template-columns: 94px 66px 1fr 48px;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .roster-time-btn {
+      height: 46px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 10px;
+      color: var(--accent-bright);
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+
+    .roster-noc-input {
+      height: 46px;
+      width: 100%;
+      background: #ffffff;
+      color: #111827;
+      border: none;
+      border-radius: 10px;
+      padding: 0 6px;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+      text-transform: uppercase;
+      outline: none;
+    }
+
+    .roster-name-input {
+      height: 46px;
+      width: 100%;
+      background: #ffffff;
+      color: #111827;
+      border: none;
+      border-radius: 10px;
+      padding: 0 10px;
+      font-size: 15px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .roster-target-btn {
+      height: 46px;
+      width: 48px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.12s ease;
+    }
+
+    .roster-target-btn.selected {
+      background: var(--accent);
+      border-color: var(--accent-bright);
+      color: #111827;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
+    }
+
+    /* ===== 第三頁：即時計時主畫面 ===== */
+    .p3-topbar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(14, 16, 21, 0.92);
       flex-shrink: 0;
     }
 
-    .seg-control {
-      flex: 1;
-      display: flex;
-      background: #1c1c1e;
-      border-radius: 9px;
-      padding: 3px;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      max-width: 440px;
-      width: 100%;
-      min-width: 0;
+    .p3-topbar-left {
+      justify-self: start;
     }
 
-    .seg-btn {
-      flex: 1;
-      background: transparent;
-      border: none;
-      color: #8e8e93;
-      font-size: clamp(12px, 3.3vw, 14px);
-      font-weight: 700;
-      padding: 6px 4px;
-      border-radius: 7px;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: all 0.15s ease;
-    }
-
-    #tab-scorer {
-      flex: 1.25;
-    }
-
-    .seg-btn.active {
-      background: #3a3a3c;
+    .p3-clock {
+      justify-self: center;
+      font-size: clamp(22px, 5vw, 30px);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
       color: #ffffff;
     }
 
-    .sw-settings-btn {
-      flex-shrink: 0;
-      background: none;
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      border-radius: 8px;
-      color: var(--cyan);
-      font-size: 13.5px;
+    .p3-topbar-right {
+      justify-self: end;
+    }
+
+    .p3-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .p3-list-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    /* 預設 5 欄（未指定基準選手） */
+    .p3-list-header {
+      display: grid;
+      grid-template-columns: 34px 1fr 56px 76px 82px;
+      gap: 6px;
+      padding: 8px 16px 6px;
+      font-size: 12px;
+      color: var(--text-muted);
       font-weight: 700;
-      padding: 5px 10px;
-      cursor: pointer;
-      white-space: nowrap;
-      display: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      flex-shrink: 0;
     }
 
-    .sw-settings-btn.visible {
-      display: inline-block;
+    .p3-list-header span:nth-child(n+3) {
+      text-align: right;
     }
 
-    .page-view {
-      display: none;
-      flex-direction: column;
+    .p3-cards {
       flex: 1;
-      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      padding: 8px 12px 14px;
     }
 
-    .page-view.active {
-      display: flex;
-    }
-
-    /* 第三頁：分數即時記錄內嵌容器 */
-    #page-scorer {
-      flex: 1;
-      min-height: 0;
-    }
-
-    .scorer-iframe {
-      width: 100%;
-      height: 100%;
-      flex: 1;
-      border: none;
+    .athlete-card {
+      display: grid;
+      grid-template-columns: 34px 1fr 56px 76px 82px;
+      gap: 6px;
+      align-items: center;
+      background: var(--bg-card);
+      border: 1.5px solid rgba(255, 255, 255, 0.07);
       border-radius: 12px;
-      background: #ffffff;
+      padding: 11px 10px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
     }
 
-    /* 第一頁：齒比計算器 */
-    #page-calc {
-      gap: 14px;
+    /* 有指定基準選手時：7 欄（名次、選手、圈數、單圈、單圈秒差、累計、總秒差） */
+    .p3-list-panel.has-target .p3-list-header {
+      grid-template-columns: 22px minmax(56px, 1fr) 36px 52px 46px 56px 48px;
+      gap: 3px;
+      padding: 8px 10px 6px;
+      font-size: 11px;
     }
 
-    .calc-right-panel {
+    .p3-list-panel.has-target .p3-cards {
+      padding: 8px 8px 14px;
+    }
+
+    .p3-list-panel.has-target .athlete-card {
+      grid-template-columns: 22px minmax(56px, 1fr) 36px 52px 46px 56px 48px;
+      gap: 3px;
+      padding: 10px 6px;
+    }
+
+    .p3-list-panel.has-target .rank-cell {
+      font-size: 16px;
+    }
+
+    .p3-list-panel.has-target .athlete-name {
+      font-size: 14px;
+    }
+
+    .p3-list-panel.has-target .lap-badge {
+      font-size: 11px;
+      padding: 2px 5px;
+    }
+
+    .p3-list-panel.has-target .time-cell {
+      font-size: 13px;
+    }
+
+    .athlete-card:active {
+      transform: scale(0.985);
+    }
+
+    .athlete-card.selectable {
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
+    .athlete-card.dimmed {
+      background: var(--bg-card-dim);
+      opacity: 0.72;
+    }
+
+    .athlete-card.finished {
+      border-color: rgba(34, 197, 94, 0.5);
+    }
+
+    .athlete-card.is-target {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: var(--accent-bright);
+    }
+
+    .rank-cell {
+      font-size: 20px;
+      font-weight: 800;
+      text-align: center;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rank-cell.rank-1 {
+      color: var(--accent-bright);
+    }
+
+    .name-cell {
+      min-width: 0;
+    }
+
+    .noc-tag {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--accent-bright);
+      letter-spacing: 0.5px;
+      line-height: 1.1;
+    }
+
+    .athlete-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lap-cell {
+      text-align: right;
+    }
+
+    .lap-badge {
+      display: inline-block;
+      background: var(--accent);
+      color: #111827;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .lap-badge.zero {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-muted);
+    }
+
+    .lap-badge.done {
+      background: var(--success);
+      color: #052e16;
+    }
+
+    .time-cell {
+      text-align: right;
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+
+    .time-cell.total {
+      color: var(--accent-bright);
+      font-weight: 800;
+    }
+
+    .time-cell.empty {
+      color: var(--text-muted);
+    }
+
+    .time-cell.gap-slower {
+      color: var(--gap-slower);
+    }
+
+    .time-cell.gap-faster {
+      color: var(--gap-faster);
+    }
+
+    .time-cell.gap-base {
+      color: var(--accent-bright);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .col-gap {
+      display: none;
+    }
+
+    .p3-list-panel.has-target .col-gap {
+      display: block;
+    }
+
+    /* 控制區（僅按鈕可觸發紀錄時間） */
+    .p3-control-panel {
+      flex-shrink: 0;
+      background: #13161e;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 10px 14px 14px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 10px;
     }
 
-    .wheels-section {
-      display: flex;
+    .queue-banner {
+      background: rgba(180, 83, 9, 0.28);
+      border: 1px solid rgba(245, 158, 11, 0.6);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: none;
       flex-direction: column;
       gap: 6px;
     }
 
-    .wheel-headers {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      text-align: center;
-      font-size: 15px;
-      font-weight: 700;
-      color: #ffffff;
-    }
-
-    .wheels-wrapper,
-    .single-wheel-wrapper,
-    .quad-wheels-wrapper {
-      position: relative;
-      height: var(--wheel-height);
-      background: #000000;
-      overflow: hidden;
-    }
-
-    .wheels-wrapper {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-    }
-
-    .wheels-wrapper::before,
-    .single-wheel-wrapper::before,
-    .quad-wheels-wrapper::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: var(--pad-height);
-      background: linear-gradient(to bottom, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.25) 100%);
-      pointer-events: none;
-      z-index: 3;
-    }
-
-    .wheels-wrapper::after,
-    .single-wheel-wrapper::after,
-    .quad-wheels-wrapper::after {
-      content: "";
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: var(--pad-height);
-      background: linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.25) 100%);
-      pointer-events: none;
-      z-index: 3;
-    }
-
-    .single-wheel-wrapper::before,
-    .quad-wheels-wrapper::before {
-      background: linear-gradient(to bottom, rgba(28,28,30,0.9) 0%, rgba(28,28,30,0.2) 100%);
-    }
-
-    .single-wheel-wrapper::after,
-    .quad-wheels-wrapper::after {
-      background: linear-gradient(to top, rgba(28,28,30,0.9) 0%, rgba(28,28,30,0.2) 100%);
-    }
-
-    .wheel-highlight {
-      position: absolute;
-      top: var(--pad-height);
-      left: 0;
-      right: 0;
-      height: var(--item-height);
-      background: rgba(255, 255, 255, 0.1);
-      border-top: 1px solid rgba(255, 255, 255, 0.22);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 8px;
-      pointer-events: none;
-      z-index: 1;
-    }
-
-    .wheel-column {
-      height: var(--wheel-height);
-      overflow-y: scroll;
-      scroll-snap-type: y mandatory;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
-      position: relative;
-      z-index: 2;
-      transform: translateZ(0);
-      -webkit-transform: translateZ(0);
-    }
-
-    .wheel-column::-webkit-scrollbar {
-      display: none;
-    }
-
-    .wheel-spacer {
-      height: var(--pad-height);
-    }
-
-    .wheel-item {
-      height: var(--item-height);
+    .queue-banner.has-items {
       display: flex;
-      align-items: center;
-      justify-content: center;
-      scroll-snap-align: center;
-      font-size: 19px;
-      font-weight: 600;
-      color: #8e8e93;
-      transition: transform 0.12s ease, color 0.12s ease;
-      cursor: pointer;
     }
 
-    .wheel-item.active {
-      color: #ffffff;
-      font-size: 21px;
-      font-weight: 800;
-      transform: scale(1.05);
-    }
-
-    .spec-button {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      padding: 14px 20px;
-      background: #000000;
-      border: 2px solid #ffffff;
-      border-radius: 10px;
-      cursor: pointer;
-    }
-
-    .spec-text {
-      font-size: 20px;
-      font-weight: 800;
-      color: var(--cyan);
-    }
-
-    .spec-chevron {
-      font-size: 22px;
-      font-weight: 800;
-      color: #ffffff;
-    }
-
-    .results-card {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      padding: 20px;
-      border: 2px solid #ffffff;
-      border-radius: 10px;
-      font-size: 22px;
-      font-weight: 800;
-    }
-
-    .result-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-    }
-
-    .label-cyan { color: var(--cyan-dim); }
-    .value-cyan { color: var(--cyan); font-variant-numeric: tabular-nums; }
-    .row-green  { color: var(--green); font-variant-numeric: tabular-nums; }
-
-    /* 第二頁：迴轉碼錶 */
-    #page-stopwatch {
-      gap: 8px;
-      justify-content: space-between;
-    }
-
-    .sw-gear-header {
-      text-align: center;
-      padding: 2px 0;
-    }
-
-    .sw-gear-title {
-      font-size: 20px;
-      font-weight: 800;
-      color: #ffffff;
-      letter-spacing: 0.3px;
-    }
-
-    .sw-gear-sub {
+    .queue-title {
       font-size: 14px;
-      font-weight: 700;
-      color: var(--cyan);
-      margin-left: 6px;
-    }
-
-    .sw-timers-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      align-items: center;
-      background: #111113;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 10px;
-      padding: 8px 12px;
-    }
-
-    .sw-timer-block {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .sw-timer-label {
-      font-size: 14px;
-      font-weight: 700;
-      color: #aeaeb2;
-    }
-
-    .sw-elapsed-box {
-      background: var(--yellow);
-      color: #000000;
-      font-size: 28px;
       font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      padding: 3px 16px;
-      border-radius: 6px;
-      width: 100%;
-      max-width: 165px;
-      text-align: center;
-      letter-spacing: 0.5px;
-    }
-
-    .sw-lap-running-box {
-      background: #2c2c2e;
-      color: #ffffff;
-      font-size: 28px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      padding: 3px 16px;
-      border-radius: 6px;
-      width: 100%;
-      max-width: 165px;
-      text-align: center;
-      letter-spacing: 0.5px;
-    }
-
-    .sw-main-split {
-      display: grid;
-      grid-template-columns: 1fr 1.18fr;
-      gap: 12px;
-      flex: 1;
-      min-height: 0;
-      margin: 2px 0;
-    }
-
-    .sw-left-col {
+      color: #fef3c7;
       display: flex;
-      flex-direction: column;
-      justify-content: center;
+      justify-content: space-between;
       align-items: center;
-      padding: 6px 4px;
-      gap: 12px;
     }
 
-    .sw-frozen-lap-wrap {
-      text-align: center;
-    }
-
-    .sw-frozen-lap-time {
-      font-size: 68px;
-      font-weight: 300;
-      color: #ffffff;
-      font-variant-numeric: tabular-nums;
-      line-height: 1.05;
-    }
-
-    .sw-frozen-lap-label {
-      font-size: 17px;
-      font-weight: 700;
-      color: #8e8e93;
-      margin-top: 6px;
-    }
-
-    .sw-total-summary {
-      width: 100%;
-      background: rgba(48, 209, 88, 0.12);
-      border: 1.5px solid var(--green);
-      border-radius: 10px;
-      padding: 10px 12px;
-      display: none;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .sw-total-summary.visible {
+    .queue-chips {
       display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
-    .sw-total-title {
+    .queue-chip {
+      background: rgba(14, 16, 21, 0.75);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      color: var(--accent-bright);
       font-size: 13px;
       font-weight: 800;
-      color: var(--green);
-      border-bottom: 1px solid rgba(48, 209, 88, 0.3);
-      padding-bottom: 3px;
-      margin-bottom: 2px;
-    }
-
-    .sw-total-line {
-      font-size: 13.5px;
-      font-weight: 700;
-      color: #ffffff;
-      display: flex;
-      justify-content: space-between;
       font-variant-numeric: tabular-nums;
-    }
-
-    .sw-right-box {
-      border: 2.5px solid #8e8e93;
+      padding: 4px 8px;
       border-radius: 8px;
-      background: #111113;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      display: flex;
-      flex-direction: column;
-      padding: 4px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
-    .sw-lap-item {
-      padding: 10px 2px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-      font-variant-numeric: tabular-nums;
+    .queue-chip.active-first {
+      background: var(--accent);
+      color: #111827;
+      border-color: var(--accent-bright);
     }
 
-    .sw-lap-dist {
-      text-align: center;
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--cyan);
-      margin-bottom: 4px;
-    }
-
-    .sw-lap-detail {
-      font-size: 14px;
-      font-weight: 600;
-      color: #e5e5ea;
-      line-height: 1.42;
-    }
-
-    .sw-empty-hint {
-      margin: auto;
-      text-align: center;
-      color: #636366;
-      font-size: 13px;
-      font-weight: 600;
-      line-height: 1.55;
-    }
-
-    .sw-controls {
-      display: flex;
-      justify-content: center;
-      gap: 36px;
-      padding: 2px 0;
-    }
-
-    .sw-circle-btn {
-      width: 84px;
-      height: 84px;
-      border-radius: 50%;
+    .queue-chip-del {
+      background: none;
       border: none;
-      color: #ffffff;
+      color: inherit;
+      font-size: 14px;
+      font-weight: 900;
       cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-      transition: transform 0.08s ease, filter 0.08s ease;
+      padding: 0 2px;
+      opacity: 0.75;
     }
 
-    .sw-btn-main-text {
-      font-size: 20px;
-      font-weight: 700;
-      line-height: 1.1;
-      pointer-events: none;
-    }
-
-    .sw-btn-key-hint {
-      font-size: 9.5px;
-      font-weight: 700;
-      opacity: 0.85;
-      letter-spacing: 0.1px;
-      pointer-events: none;
-    }
-
-    .sw-circle-btn:active,
-    .sw-circle-btn.key-pressed {
-      transform: scale(0.92);
-      filter: brightness(1.25);
-    }
-
-    .btn-red { background-color: var(--red); }
-    .btn-grey { background-color: var(--grey-btn); }
-
-    /* ==========================================
-       分段 4 秒全螢幕大字覆蓋層（穿透不擋操作）
-       ========================================== */
-    .lap-fullscreen-overlay {
-      position: fixed;
-      inset: 0;
-      background: #000000;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      z-index: 90;
-      pointer-events: none;
-      padding: env(safe-area-inset-top, 12px) env(safe-area-inset-right, 16px) env(safe-area-inset-bottom, 12px) env(safe-area-inset-left, 16px);
-    }
-
-    .lap-fullscreen-overlay.visible {
-      display: flex;
-    }
-
-    .lap-fs-number {
-      font-size: min(52vw, 74vh);
-      font-weight: 800;
-      line-height: 0.95;
-      color: #ffffff;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.03em;
-      text-align: center;
-    }
-
-    .lap-fs-number.pulse {
-      animation: lapNumberPulse 0.18s ease-out;
-    }
-
-    @keyframes lapNumberPulse {
-      0%   { transform: scale(0.94); opacity: 0.65; }
-      100% { transform: scale(1);    opacity: 1; }
-    }
-
-    .lap-fs-meta {
-      margin-top: min(2vh, 14px);
-      font-size: clamp(18px, 4vmin, 34px);
-      font-weight: 700;
-      color: var(--cyan);
-      letter-spacing: 0.5px;
-    }
-
-    .lap-fs-progress-track {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: env(safe-area-inset-bottom, 0px);
-      height: 5px;
-      background: rgba(255, 255, 255, 0.12);
-    }
-
-    .lap-fs-progress-bar {
-      height: 100%;
+    .btn-record {
       width: 100%;
-      background: var(--yellow);
-      transform-origin: left center;
+      min-height: 60px;
+      background: linear-gradient(180deg, var(--accent-bright), var(--accent));
+      color: #111827;
+      border: none;
+      border-radius: 16px;
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      cursor: pointer;
+      box-shadow: 0 6px 22px rgba(245, 158, 11, 0.35);
+      transition: transform 0.06s ease;
     }
 
-    .lap-fs-progress-bar.running {
-      animation: lapCountdownBar 4s linear forwards;
+    .btn-record:active,
+    .btn-record.pad-pressed {
+      transform: scale(0.96);
     }
 
-    @keyframes lapCountdownBar {
-      from { transform: scaleX(1); }
-      to   { transform: scaleX(0); }
+    /* ===== 橫式版面適配（手機與平板：紀錄時間鍵置於右下角） ===== */
+    @media (orientation: landscape) {
+      .p1-form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px 18px;
+      }
+
+      .p1-form-grid .field-group {
+        margin-bottom: 0;
+      }
+
+      .p1-form-grid .span-2 {
+        grid-column: span 2;
+      }
+
+      #page1 .scroll-area,
+      #page1 .footer-bar {
+        max-width: 820px;
+      }
+
+      .p1-header {
+        padding: 10px 18px 4px;
+      }
+
+      .p3-topbar {
+        padding: 6px 16px;
+      }
+
+      .p3-body {
+        flex-direction: row;
+      }
+
+      .p3-list-panel {
+        flex: 1;
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .p3-control-panel {
+        width: clamp(200px, 26vw, 290px);
+        border-top: none;
+        justify-content: flex-end;
+        padding: 12px 14px 16px;
+        background: rgba(19, 22, 30, 0.96);
+      }
+
+      .btn-record {
+        min-height: 76px;
+        font-size: 23px;
+      }
     }
 
-    /* 彈出式選單共用樣式 */
+    /* 平板大螢幕字體與欄寬微調 */
+    @media (min-width: 768px) {
+      .p3-list-header,
+      .athlete-card {
+        grid-template-columns: 44px 1fr 72px 104px 110px;
+        gap: 10px;
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+
+      .p3-list-panel.has-target .p3-list-header,
+      .p3-list-panel.has-target .athlete-card {
+        grid-template-columns: 36px 1fr 62px 84px 74px 88px 78px;
+        gap: 8px;
+        padding-left: 14px;
+        padding-right: 14px;
+        font-size: 13px;
+      }
+
+      .p3-list-panel.has-target .athlete-name {
+        font-size: 17px;
+      }
+
+      .p3-list-panel.has-target .time-cell {
+        font-size: 16px;
+      }
+
+      .p3-list-panel.has-target .rank-cell {
+        font-size: 20px;
+      }
+
+      .athlete-name {
+        font-size: 19px;
+      }
+
+      .time-cell {
+        font-size: 18px;
+      }
+
+      .rank-cell {
+        font-size: 22px;
+      }
+    }
+
+    /* ===== Modal 與 Toast ===== */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.65);
-      display: flex;
-      align-items: flex-end;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
       justify-content: center;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
       z-index: 100;
+      padding: 20px;
     }
 
     .modal-backdrop.open {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    .modal-sheet {
-      width: 100%;
-      max-width: 520px;
-      background: #1c1c1e;
-      border-radius: 16px 16px 0 0;
-      padding: 16px 12px calc(env(safe-area-inset-bottom, 16px) + 16px);
-      transform: translateY(100%);
-      transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
-    }
-
-    .modal-backdrop.open .modal-sheet {
-      transform: translateY(0);
-    }
-
-    .modal-header {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0 4px 12px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-      margin-bottom: 10px;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 360px;
+      background: #1e2330;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
     }
 
     .modal-title {
-      font-size: 18px;
-      font-weight: 700;
-      color: #ffffff;
+      font-size: 19px;
+      font-weight: 800;
+      margin: 0 0 12px;
+      color: var(--accent-bright);
     }
 
-    .modal-done-btn {
-      background: none;
+    .modal-desc {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin: 0 0 16px;
+      line-height: 1.5;
+    }
+
+    .modal-time-inputs {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+
+    .modal-time-inputs input {
+      width: 100%;
+      height: 48px;
+      border-radius: 10px;
       border: none;
-      color: var(--cyan);
-      font-size: 17px;
+      text-align: center;
+      font-size: 20px;
+      font-weight: 800;
+      background: #ffffff;
+      color: #111827;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-actions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-modal-confirm {
+      background: var(--accent);
+      color: #111827;
+      border: none;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-modal-danger {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 15px;
       font-weight: 700;
       cursor: pointer;
-      padding: 4px 8px;
     }
 
-    .single-wheel-wrapper,
-    .quad-wheels-wrapper {
-      background: #1c1c1e;
-    }
-
-    .quad-wheel-headers {
-      display: grid;
-      grid-template-columns: 0.9fr 0.8fr 0.8fr 1.3fr;
-      text-align: center;
-      font-size: 13.5px;
+    .btn-modal-cancel {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 15px;
       font-weight: 700;
-      color: #aeaeb2;
-      margin-bottom: 4px;
+      cursor: pointer;
     }
 
-    .quad-wheels-wrapper {
-      display: grid;
-      grid-template-columns: 0.9fr 0.8fr 0.8fr 1.3fr;
+    .toast {
+      position: fixed;
+      top: calc(var(--safe-top) + 64px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--accent);
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 200;
+      white-space: nowrap;
+      max-width: 90vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    /* 1. iPad / 平板直立模式 */
-    @media (orientation: portrait) and (min-width: 700px) {
-      :root {
-        --visible-items: 9;
-        --wheel-height: calc(var(--item-height) * 9);
-        --pad-height: calc(var(--item-height) * 4);
-      }
-
-      .app-container {
-        max-width: 680px;
-        padding: calc(env(safe-area-inset-top, 16px) + 12px) 28px calc(env(safe-area-inset-bottom, 16px) + 16px);
-        gap: 18px;
-      }
-
-      .seg-control { max-width: 520px; }
-      .seg-btn { font-size: 16px; padding: 8px 12px; }
-      .sw-frozen-lap-time { font-size: 84px; }
-      .sw-circle-btn { width: 96px; height: 96px; }
-    }
-
-    /* 2. 所有裝置橫向模式共用雙欄/三欄架構 */
-    @media (orientation: landscape) {
-      .app-container { max-width: 100%; }
-
-      #page-calc.active {
-        display: grid;
-        grid-template-columns: 1.15fr 1fr;
-        align-items: center;
-      }
-
-      #page-stopwatch.active {
-        display: grid;
-        grid-template-columns: 1.25fr 1.1fr auto;
-        grid-template-rows: auto 1fr;
-        grid-template-areas:
-          "header timers controls"
-          "frozen laps   controls";
-        align-items: stretch;
-      }
-
-      .sw-gear-header {
-        grid-area: header;
-        text-align: left;
-        align-self: center;
-        padding: 0;
-      }
-
-      .sw-timers-row { grid-area: timers; }
-      .sw-main-split { display: contents; }
-
-      .sw-left-col {
-        grid-area: frozen;
-        flex-direction: row;
-        justify-content: space-around;
-        align-items: center;
-        background: #111113;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        border-radius: 10px;
-      }
-
-      .sw-right-box {
-        grid-area: laps;
-        height: 100%;
-      }
-
-      .sw-controls {
-        grid-area: controls;
-        flex-direction: column;
-        justify-content: center;
-      }
-
-      .modal-sheet { max-width: 640px; }
-    }
-
-    /* 2A. 手機橫向模式 (高度 <= 600px) */
-    @media (orientation: landscape) and (max-height: 600px) {
-      :root {
-        --visible-items: 5;
-        --wheel-height: calc(var(--item-height) * 5);
-        --pad-height: calc(var(--item-height) * 2);
-      }
-
-      .app-container {
-        padding: calc(env(safe-area-inset-top, 4px) + 4px)
-                 calc(env(safe-area-inset-right, 16px) + 12px)
-                 calc(env(safe-area-inset-bottom, 4px) + 6px)
-                 calc(env(safe-area-inset-left, 16px) + 12px);
-        gap: 6px;
-      }
-
-      .top-bar { min-height: 30px; }
-      .seg-btn { padding: 4px 8px; font-size: 13px; }
-
-      #page-calc.active { gap: 16px; }
-      .calc-right-panel { gap: 10px; }
-      .spec-button { padding: 10px 16px; }
-      .spec-text { font-size: 17px; }
-      .results-card { padding: 14px 16px; gap: 10px; font-size: 18px; }
-
-      #page-stopwatch.active { gap: 6px 12px; }
-      .sw-gear-title { font-size: 16px; }
-      .sw-timers-row { padding: 4px 8px; gap: 8px; }
-      .sw-timer-label { font-size: 12px; }
-      .sw-elapsed-box, .sw-lap-running-box { font-size: 21px; padding: 2px 8px; }
-
-      .sw-left-col { padding: 6px 10px; gap: 8px; }
-      .sw-frozen-lap-time { font-size: 50px; }
-      .sw-frozen-lap-label { font-size: 14px; margin-top: 2px; }
-      .sw-total-summary { max-width: 195px; padding: 6px 8px; gap: 2px; }
-      .sw-total-title, .sw-total-line { font-size: 12px; }
-
-      .sw-lap-item { padding: 6px 2px; }
-      .sw-lap-dist { font-size: 14px; margin-bottom: 2px; }
-      .sw-lap-detail { font-size: 12.5px; line-height: 1.35; }
-
-      .sw-controls { gap: 12px; padding: 0 2px; }
-      .sw-circle-btn { width: 70px; height: 70px; }
-      .sw-btn-main-text { font-size: 17px; }
-      .modal-sheet { padding: 10px 12px calc(env(safe-area-inset-bottom, 8px) + 8px); }
-    }
-
-    /* 2B. iPad / 平板橫向模式 (高度 >= 601px) */
-    @media (orientation: landscape) and (min-height: 601px) {
-      :root {
-        --visible-items: 9;
-        --wheel-height: calc(var(--item-height) * 9);
-        --pad-height: calc(var(--item-height) * 4);
-      }
-
-      .app-container {
-        padding: calc(env(safe-area-inset-top, 12px) + 10px)
-                 calc(env(safe-area-inset-right, 20px) + 24px)
-                 calc(env(safe-area-inset-bottom, 12px) + 12px)
-                 calc(env(safe-area-inset-left, 20px) + 24px);
-        gap: 14px;
-      }
-
-      .top-bar { min-height: 42px; }
-      .seg-control { max-width: 560px; }
-      .seg-btn { font-size: 16px; padding: 8px 14px; }
-      .sw-settings-btn { font-size: 16px; padding: 7px 14px; }
-
-      #page-calc.active { gap: 32px; }
-      .wheel-headers { font-size: 18px; margin-bottom: 4px; }
-      .calc-right-panel { gap: 20px; }
-      .spec-button { padding: 18px 24px; border-width: 2.5px; }
-      .spec-text { font-size: 24px; }
-      .spec-chevron { font-size: 26px; }
-      .results-card { padding: 26px 24px; gap: 20px; font-size: 26px; border-width: 2.5px; }
-
-      #page-stopwatch.active { gap: 12px 20px; }
-      .sw-gear-title { font-size: 24px; }
-      .sw-gear-sub { font-size: 17px; }
-
-      .sw-timers-row { padding: 12px 16px; gap: 16px; }
-      .sw-timer-label { font-size: 16px; }
-      .sw-elapsed-box, .sw-lap-running-box {
-        font-size: 36px;
-        max-width: 220px;
-        padding: 6px 20px;
-      }
-
-      .sw-left-col { padding: 16px; gap: 16px; }
-      .sw-frozen-lap-time { font-size: 92px; }
-      .sw-frozen-lap-label { font-size: 20px; margin-top: 8px; }
-
-      .sw-total-summary {
-        max-width: 260px;
-        padding: 14px 16px;
-        gap: 6px;
-      }
-      .sw-total-title, .sw-total-line { font-size: 16px; }
-
-      .sw-right-box { padding: 8px 16px; }
-      .sw-lap-item { padding: 12px 4px; }
-      .sw-lap-dist { font-size: 18px; margin-bottom: 6px; }
-      .sw-lap-detail { font-size: 16px; line-height: 1.48; }
-      .sw-empty-hint { font-size: 15px; }
-
-      .sw-controls { gap: 26px; padding: 0 6px; }
-      .sw-circle-btn { width: 102px; height: 102px; }
-      .sw-btn-main-text { font-size: 24px; }
-      .sw-btn-key-hint { font-size: 11px; }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
     }
   </style>
 </head>
 <body>
-
   <div class="app-container">
-    <!-- 頂部切換列與碼錶設定鈕 -->
-    <div class="top-bar">
-      <div class="seg-control">
-        <button id="tab-calc" class="seg-btn active" type="button">齒比計算</button>
-        <button id="tab-sw" class="seg-btn" type="button">迴轉碼錶</button>
-        <button id="tab-scorer" class="seg-btn" type="button">分數即時記錄</button>
-      </div>
-      <button id="open-sw-settings-btn" class="sw-settings-btn" type="button">設定</button>
-    </div>
-
-    <!-- 頁面 1：RATIOS 齒比計算器 -->
-    <div id="page-calc" class="page-view active">
-      <div class="wheels-section">
-        <div class="wheel-headers">
-          <div>前齒</div>
-          <div>後齒</div>
-          <div>迴轉(RPM)</div>
-          <div>距離(KM)</div>
-        </div>
-
-        <div class="wheels-wrapper">
-          <div class="wheel-highlight"></div>
-          <div id="wheel-chainring" class="wheel-column"></div>
-          <div id="wheel-sprocket" class="wheel-column"></div>
-          <div id="wheel-rpm" class="wheel-column"></div>
-          <div id="wheel-distance" class="wheel-column"></div>
-        </div>
+    <!-- ==================== 第一頁：設定頁 ==================== -->
+    <section id="page1" class="page active">
+      <div class="p1-header">
+        <h1 class="page-title">計時即時記錄</h1>
       </div>
 
-      <div class="calc-right-panel">
-        <button id="open-tire-btn" class="spec-button" type="button">
-          <span id="tire-label" class="spec-text">輪胎規格: 700 X 20</span>
-          <span class="spec-chevron">&rsaquo;</span>
-        </button>
-
-        <div class="results-card">
-          <div class="result-row">
-            <span class="label-cyan">齒比 (吋):</span>
-            <span id="res-gear-inches" class="value-cyan">117.64 吋</span>
-          </div>
-          <div class="result-row">
-            <span class="label-cyan">速度:</span>
-            <span id="res-speed" class="value-cyan">48.9 KM/H</span>
-          </div>
-          <div class="result-row row-green">
-            <span id="res-time-label">騎乘時間 (5 KM):</span>
-            <span id="res-time-value">6分 07.85秒</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 頁面 2：迴轉碼錶 -->
-    <div id="page-stopwatch" class="page-view">
-      <div class="sw-gear-header">
-        <span id="sw-gear-display" class="sw-gear-title">50t x 13t · 700 X 20</span>
-        <span id="sw-dist-badge" class="sw-gear-sub">(250m)</span>
-      </div>
-
-      <div class="sw-timers-row">
-        <div class="sw-timer-block">
-          <div class="sw-timer-label">累計時間</div>
-          <div id="sw-elapsed-display" class="sw-elapsed-box">00.00</div>
-        </div>
-        <div class="sw-timer-block">
-          <div class="sw-timer-label" id="sw-running-lap-label">分段時間 (Lap 1)</div>
-          <div id="sw-running-lap-display" class="sw-lap-running-box">00.00</div>
-        </div>
-      </div>
-
-      <div class="sw-main-split">
-        <div class="sw-left-col">
-          <div class="sw-frozen-lap-wrap">
-            <div id="sw-frozen-lap-time" class="sw-frozen-lap-time">0.0</div>
-            <div id="sw-frozen-lap-num" class="sw-frozen-lap-label">上圈秒數</div>
-          </div>
-
-          <div id="sw-total-card" class="sw-total-summary">
-            <div id="sw-total-title" class="sw-total-title">🏁 全程總計</div>
-            <div class="sw-total-line">
-              <span>全程秒數:</span>
-              <span id="sw-total-time">0.00秒</span>
+      <div class="scroll-area">
+        <div class="p1-form-grid">
+          <div class="field-group span-2">
+            <div class="field-label-row">
+              <label class="field-label">開賽時間</label>
+              <button type="button" id="btnScanStartList" class="scan-btn">
+                📷 掃描出發單
+              </button>
+              <input type="file" id="scanFileInput" accept="image/*" capture="environment" hidden />
             </div>
-            <div class="sw-total-line">
-              <span>平均速度:</span>
-              <span id="sw-total-speed">0.0 km/h</span>
+            <div class="time-12h-row">
+              <div class="select-wrap">
+                <select id="startPeriod" class="select-white" aria-label="上午或下午">
+                  <option value="AM">上午</option>
+                  <option value="PM" selected>下午</option>
+                </select>
+              </div>
+              <div class="select-wrap">
+                <select id="startHour" class="select-white" aria-label="小時"></select>
+              </div>
+              <div class="select-wrap">
+                <select id="startMinute" class="select-white" aria-label="分鐘"></select>
+              </div>
             </div>
-            <div class="sw-total-line">
-              <span>全程迴轉:</span>
-              <span id="sw-total-rpm">0.0 RPM</span>
+            <div id="scanStatus" class="scan-status"></div>
+          </div>
+
+          <div class="field-group">
+            <label for="lapsSelect" class="field-label">圈數</label>
+            <div class="select-wrap">
+              <select id="lapsSelect" class="select-white"></select>
             </div>
           </div>
+
+          <div class="field-group">
+            <label for="intervalSelect" class="field-label">間隔時間</label>
+            <div class="select-wrap">
+              <select id="intervalSelect" class="select-white">
+                <option value="30">30秒</option>
+                <option value="60" selected>1分鐘</option>
+                <option value="90">1分30秒</option>
+                <option value="120">2分鐘</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="countSelect" class="field-label">人數</label>
+            <div class="select-wrap">
+              <select id="countSelect" class="select-white"></select>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="distanceInput" class="field-label">距離（單圈）</label>
+            <input
+              type="number"
+              id="distanceInput"
+              class="input-white"
+              inputmode="decimal"
+              step="0.1"
+              min="0"
+              placeholder="請輸入距離（公里）"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bar">
+        <button type="button" id="btnToPage2" class="btn-primary">
+          確認 <span>→</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 第二頁：選手出發名單 ==================== -->
+    <section id="page2" class="page">
+      <div class="p2-container">
+        <div class="top-nav">
+          <button type="button" id="btnBackToPage1" class="btn-ghost">← 返回</button>
+          <span style="font-size:13px;color:var(--text-muted);">點時間可微調 / 點 ★ 指定秒差基準</span>
+        </div>
+        <h2 class="page-title" style="margin-bottom:8px;">選手出發名單</h2>
+
+        <div class="p2-col-headers">
+          <span>出發時間</span>
+          <span style="text-align:center;">國家</span>
+          <span>選手姓名（中英文）</span>
+          <span style="text-align:center;">基準</span>
         </div>
 
-        <div id="sw-laps-container" class="sw-right-box">
-          <div class="sw-empty-hint">尚無分段紀錄<br>📡 R500 簡報筆 (配置A) / 滑鼠盲按：<br>【小鍵(後退) / 左鍵 / S = 開始/停止】<br>【大鍵(前進) / 右鍵 / 滾輪 / D = 分段/歸零】</div>
+        <div id="rosterList" class="scroll-area" style="padding-top:4px;"></div>
+
+        <div class="footer-bar">
+          <button type="button" id="btnToPage3" class="btn-primary">
+            確認 <span>→</span>
+          </button>
         </div>
       </div>
+    </section>
 
-      <div class="sw-controls">
-        <button id="sw-start-stop-btn" class="sw-circle-btn btn-red" type="button">
-          <span id="sw-start-stop-text" class="sw-btn-main-text">開始</span>
-          <span class="sw-btn-key-hint">[小鍵 / 左鍵 / S]</span>
-        </button>
-        <button id="sw-lap-reset-btn" class="sw-circle-btn btn-grey" type="button">
-          <span id="sw-lap-reset-text" class="sw-btn-main-text">分段</span>
-          <span class="sw-btn-key-hint">[大鍵 / 右鍵 / 滾輪]</span>
-        </button>
+    <!-- ==================== 第三頁：即時計時主畫面 ==================== -->
+    <section id="page3" class="page">
+      <header class="p3-topbar">
+        <div class="p3-topbar-left">
+          <button type="button" id="btnFinishRace" class="btn-ghost">完成</button>
+        </div>
+        <div id="liveClock" class="p3-clock">00:00:00</div>
+        <div class="p3-topbar-right">
+          <button type="button" id="btnUndo" class="btn-ghost" disabled>↶ 復原</button>
+        </div>
+      </header>
+
+      <div class="p3-body">
+        <div id="p3ListPanel" class="p3-list-panel">
+          <div class="p3-list-header">
+            <span style="text-align:center;">名次</span>
+            <span>選手</span>
+            <span>圈數</span>
+            <span>單圈</span>
+            <span class="col-gap">單圈秒差</span>
+            <span>累計</span>
+            <span class="col-gap">總秒差</span>
+          </div>
+          <div id="timingCards" class="p3-cards"></div>
+        </div>
+
+        <aside class="p3-control-panel">
+          <div id="queueBanner" class="queue-banner">
+            <div class="queue-title">
+              <span>待分配時間（請點選手）</span>
+              <span id="queueCount">0 筆</span>
+            </div>
+            <div id="queueChips" class="queue-chips"></div>
+          </div>
+          <button type="button" id="btnRecordTime" class="btn-record">紀錄時間</button>
+        </aside>
       </div>
-    </div>
+    </section>
+  </div>
 
-    <!-- 頁面 3：分數即時記錄（獨立檔案內嵌，與碼錶操作完全隔離） -->
-    <div id="page-scorer" class="page-view">
-      <iframe
-        id="scorer-frame"
-        class="scorer-iframe"
-        src="./scorer.html"
-        title="分數即時記錄"
-      ></iframe>
+  <!-- 出發時間微調視窗 -->
+  <div id="timeEditModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3 class="modal-title">微調出發時間（24小時制）</h3>
+      <p id="timeEditTargetLabel" class="modal-desc"></p>
+      <div class="modal-time-inputs">
+        <input type="number" id="editHour" min="0" max="23" inputmode="numeric" />
+        <span style="font-size:20px;font-weight:800;">:</span>
+        <input type="number" id="editMin" min="0" max="59" inputmode="numeric" />
+        <span style="font-size:20px;font-weight:800;">:</span>
+        <input type="number" id="editSec" min="0" max="59" inputmode="numeric" />
+      </div>
+      <div class="modal-actions-row">
+        <button type="button" id="btnCancelTimeEdit" class="btn-modal-cancel">取消</button>
+        <button type="button" id="btnSaveTimeEdit" class="btn-modal-confirm">套用</button>
+      </div>
     </div>
   </div>
 
-  <!-- 分段 4 秒全螢幕大字顯示層 -->
-  <div id="lap-fullscreen-overlay" class="lap-fullscreen-overlay" aria-hidden="true">
-    <div id="lap-fs-number" class="lap-fs-number">0.0</div>
-    <div id="lap-fs-meta" class="lap-fs-meta">Lap 1 · 250m</div>
-    <div class="lap-fs-progress-track">
-      <div id="lap-fs-progress-bar" class="lap-fs-progress-bar"></div>
-    </div>
-  </div>
-
-  <!-- 彈出選單 1：輪胎規格設定 -->
-  <div id="tire-modal" class="modal-backdrop">
-    <div class="modal-sheet">
-      <div class="modal-header">
-        <span class="modal-title">輪胎規格設定</span>
-        <button id="close-tire-btn" class="modal-done-btn" type="button">完成</button>
-      </div>
-      <div class="single-wheel-wrapper">
-        <div class="wheel-highlight"></div>
-        <div id="wheel-tire" class="wheel-column"></div>
+  <!-- 完成計時確認視窗 -->
+  <div id="finishModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3 class="modal-title">完成計時</h3>
+      <p class="modal-desc">請選擇接下來的操作。若要保留目前成績繼續記錄，請按取消。</p>
+      <div class="modal-actions">
+        <button type="button" id="btnFinishToRoster" class="btn-modal-confirm">返回出發名單修改</button>
+        <button type="button" id="btnFinishResetAll" class="btn-modal-danger">結束賽事並回到首頁（清除紀錄）</button>
+        <button type="button" id="btnCancelFinish" class="btn-modal-cancel">取消</button>
       </div>
     </div>
   </div>
 
-  <!-- 彈出選單 2：碼錶設定 -->
-  <div id="sw-settings-modal" class="modal-backdrop">
-    <div class="modal-sheet">
-      <div class="modal-header">
-        <span class="modal-title">碼錶設定</span>
-        <button id="close-sw-settings-btn" class="modal-done-btn" type="button">完成</button>
-      </div>
-      <div class="quad-wheel-headers">
-        <div>距離(m)</div>
-        <div>前齒(t)</div>
-        <div>後齒(t)</div>
-        <div>輪胎規格</div>
-      </div>
-      <div class="quad-wheels-wrapper">
-        <div class="wheel-highlight"></div>
-        <div id="wheel-sw-dist" class="wheel-column"></div>
-        <div id="wheel-sw-chainring" class="wheel-column"></div>
-        <div id="wheel-sw-sprocket" class="wheel-column"></div>
-        <div id="wheel-sw-tire" class="wheel-column"></div>
-      </div>
-    </div>
-  </div>
+  <div id="toast" class="toast"></div>
 
   <script>
     // ==========================================
-    // 1. 共同資料清單設定
+    // 1. 狀態定義與存取
     // ==========================================
-    const LAP_FULLSCREEN_MS = 4000;
-    const ITEM_HEIGHT = 34;
+    const STORAGE_KEY = 'tt_live_timing_state_v1';
 
-    const chainringList = Array.from({ length: 75 - 45 + 1 }, (_, i) => 45 + i);
-    const sprocketList  = Array.from({ length: 20 - 10 + 1 }, (_, i) => 10 + i);
-    const rpmList       = Array.from({ length: 160 - 40 + 1 }, (_, i) => 40 + i);
-    const distanceList  = [0.2, 0.25, 0.333, 0.5, 0.666, 1, 1.5, 2, 3, 4, 5, 7.5, 10, 15, 16, 20, 25, 30, 50];
-    const swLapDistList = [50, 100, 125, 166, 250, 333];
+    let state = {
+      currentPage: 1,
+      config: {
+        period: 'PM',
+        hour12: 1,
+        minute: 30,
+        laps: 4,
+        intervalSec: 60,
+        count: 18,
+        distanceKm: ''
+      },
+      athletes: [],
+      targetAthleteId: null,
+      pendingQueue: [],
+      historyStack: [],
+      scannedRoster: null
+    };
 
-    const tireSpecs = [
-      { name: "700 X 18", diameterMM: 658.0 },
-      { name: "700 X 20", diameterMM: 662.0 },
-      { name: "700 X 23", diameterMM: 668.0 },
-      { name: "700 X 25", diameterMM: 672.0 },
-      { name: "700 X 28", diameterMM: 678.0 },
-      { name: "700 X 30", diameterMM: 682.0 },
-      { name: "700 X 32", diameterMM: 686.0 },
-      { name: "700 X 35", diameterMM: 692.0 },
-      { name: "700 X 38", diameterMM: 698.0 },
-      { name: "700 X 40", diameterMM: 702.0 },
-      { name: "700 X 42", diameterMM: 706.0 },
-      { name: "700 X 45", diameterMM: 712.0 }
-    ];
+    let editingAthleteId = null;
+    let toastTimer = null;
 
-    function loadSavedValue(key, list, defaultVal) {
-      const saved = localStorage.getItem(key);
-      if (saved !== null) {
-        const num = Number(saved);
-        if (list.includes(num)) return num;
-      }
-      return defaultVal;
-    }
-
-    let selectedChainring = loadSavedValue("selectedChainring", chainringList, 61);
-    let selectedSprocket  = loadSavedValue("selectedSprocket", sprocketList, 14);
-    let selectedRPM       = loadSavedValue("selectedRPM", rpmList, 90);
-    let selectedDistance  = loadSavedValue("selectedDistance", distanceList, 5.0);
-    let selectedTireIndex = Number(localStorage.getItem("selectedTireIndex") ?? 1);
-    if (selectedTireIndex < 0 || selectedTireIndex >= tireSpecs.length) selectedTireIndex = 1;
-
-    let swLapDist   = loadSavedValue("swLapDist", swLapDistList, 250);
-    let swChainring = loadSavedValue("swChainring", chainringList, 50);
-    let swSprocket  = loadSavedValue("swSprocket", sprocketList, 13);
-    let swTireIndex = Number(localStorage.getItem("swTireIndex") ?? selectedTireIndex);
-    if (swTireIndex < 0 || swTireIndex >= tireSpecs.length) swTireIndex = 1;
-
-    const wheelRegistry = [];
-    function syncAllWheelsScroll() {
-      requestAnimationFrame(() => {
-        wheelRegistry.forEach(w => {
-          w.container.scrollTop = w.getActiveIdx() * ITEM_HEIGHT;
-        });
-      });
-    }
-    window.addEventListener("resize", syncAllWheelsScroll);
-    window.addEventListener("orientationchange", () => setTimeout(syncAllWheelsScroll, 120));
-
-    function clearFocus() {
-      if (document.activeElement && typeof document.activeElement.blur === "function") {
-        document.activeElement.blur();
-      }
-    }
-
-    // ==========================================
-    // 2. 頁面切換與分段 4 秒全螢幕控制
-    // ==========================================
-    const tabCalcBtn   = document.getElementById("tab-calc");
-    const tabSwBtn     = document.getElementById("tab-sw");
-    const tabScorerBtn = document.getElementById("tab-scorer");
-    const pageCalc     = document.getElementById("page-calc");
-    const pageSw       = document.getElementById("page-stopwatch");
-    const pageScorer   = document.getElementById("page-scorer");
-    const openSwSettingsBtn = document.getElementById("open-sw-settings-btn");
-
-    const lapFsOverlay     = document.getElementById("lap-fullscreen-overlay");
-    const lapFsNumber      = document.getElementById("lap-fs-number");
-    const lapFsMeta        = document.getElementById("lap-fs-meta");
-    const lapFsProgressBar = document.getElementById("lap-fs-progress-bar");
-    let lapFullscreenTimer = null;
-
-    function hideLapFullscreen() {
-      if (lapFullscreenTimer !== null) {
-        clearTimeout(lapFullscreenTimer);
-        lapFullscreenTimer = null;
-      }
-      lapFsOverlay.classList.remove("visible");
-      lapFsProgressBar.classList.remove("running");
-    }
-
-    function showLapFullscreen(shortTimeText, lapNumber, cumDist) {
-      if (lapFullscreenTimer !== null) {
-        clearTimeout(lapFullscreenTimer);
-        lapFullscreenTimer = null;
-      }
-
-      lapFsNumber.textContent = shortTimeText;
-      lapFsMeta.textContent = `Lap ${lapNumber} · ${cumDist}m`;
-      lapFsOverlay.classList.add("visible");
-
-      lapFsNumber.classList.remove("pulse");
-      lapFsProgressBar.classList.remove("running");
-      void lapFsOverlay.offsetWidth;
-      lapFsNumber.classList.add("pulse");
-      lapFsProgressBar.classList.add("running");
-
-      lapFullscreenTimer = setTimeout(() => {
-        hideLapFullscreen();
-      }, LAP_FULLSCREEN_MS);
-    }
-
-    function switchTab(target) {
-      clearFocus();
-      if (target !== "sw") hideLapFullscreen();
-
-      tabCalcBtn.classList.toggle("active", target === "calc");
-      tabSwBtn.classList.toggle("active", target === "sw");
-      tabScorerBtn.classList.toggle("active", target === "scorer");
-
-      pageCalc.classList.toggle("active", target === "calc");
-      pageSw.classList.toggle("active", target === "sw");
-      pageScorer.classList.toggle("active", target === "scorer");
-
-      openSwSettingsBtn.classList.toggle("visible", target === "sw");
-
-      if (target === "calc") {
-        syncAllWheelsScroll();
-      }
-    }
-
-    tabCalcBtn.addEventListener("click", () => switchTab("calc"));
-    tabSwBtn.addEventListener("click", () => switchTab("sw"));
-    tabScorerBtn.addEventListener("click", () => switchTab("scorer"));
-
-    // ==========================================
-    // 3. 第一頁：齒比計算器
-    // ==========================================
-    function formatDistance(km) {
-      return Number.isInteger(km) ? km.toFixed(0) : String(km);
-    }
-
-    function updateCalculations() {
-      const gearRatio = selectedChainring / selectedSprocket;
-      const gearInches = 27.0 * gearRatio;
-      const wheelCircumferenceMeters = (tireSpecs[selectedTireIndex].diameterMM * Math.PI) / 1000.0;
-      const developmentMeters = gearRatio * wheelCircumferenceMeters;
-      const speedKmh = (developmentMeters * selectedRPM * 60.0) / 1000.0;
-
-      let ridingTimeFormatted = "0.00秒";
-      if (speedKmh > 0) {
-        const totalSeconds = (selectedDistance / speedKmh) * 3600.0;
-        const roundedTotal = Math.round(totalSeconds * 100) / 100;
-        const minutes = Math.floor(roundedTotal / 60);
-        const seconds = roundedTotal - minutes * 60;
-        ridingTimeFormatted = minutes > 0
-          ? `${minutes}分 ${seconds.toFixed(2).padStart(5, "0")}秒`
-          : `${roundedTotal.toFixed(2)}秒`;
-      }
-
-      document.getElementById("tire-label").textContent = `輪胎規格: ${tireSpecs[selectedTireIndex].name}`;
-      document.getElementById("res-gear-inches").textContent = `${gearInches.toFixed(2)} 吋`;
-      document.getElementById("res-speed").textContent = `${speedKmh.toFixed(1)} KM/H`;
-      document.getElementById("res-time-label").textContent = `騎乘時間 (${formatDistance(selectedDistance)} KM):`;
-      document.getElementById("res-time-value").textContent = ridingTimeFormatted;
-    }
-
-    // ==========================================
-    // 4. 通用滾輪元件
-    // ==========================================
-    function setupWheel(containerId, items, initialIndex, formatFn, onSelect) {
-      const container = document.getElementById(containerId);
-      container.innerHTML = "";
-
-      const topSpacer = document.createElement("div");
-      topSpacer.className = "wheel-spacer";
-      container.appendChild(topSpacer);
-
-      const itemEls = items.map((item, idx) => {
-        const div = document.createElement("div");
-        div.className = "wheel-item" + (idx === initialIndex ? " active" : "");
-        div.textContent = formatFn(item);
-        div.addEventListener("click", () => {
-          container.scrollTo({ top: idx * ITEM_HEIGHT, behavior: "smooth" });
-        });
-        container.appendChild(div);
-        return div;
-      });
-
-      const bottomSpacer = document.createElement("div");
-      bottomSpacer.className = "wheel-spacer";
-      container.appendChild(bottomSpacer);
-
-      let activeIdx = Math.max(0, initialIndex);
-      requestAnimationFrame(() => { container.scrollTop = activeIdx * ITEM_HEIGHT; });
-
-      container.addEventListener("scroll", () => {
-        const rawIdx = Math.round(container.scrollTop / ITEM_HEIGHT);
-        const clampedIdx = Math.max(0, Math.min(items.length - 1, rawIdx));
-        if (clampedIdx !== activeIdx) {
-          itemEls[activeIdx]?.classList.remove("active");
-          itemEls[clampedIdx]?.classList.add("active");
-          activeIdx = clampedIdx;
-          onSelect(items[clampedIdx], clampedIdx);
-        }
-      }, { passive: true });
-
-      wheelRegistry.push({ container, getActiveIdx: () => activeIdx });
-    }
-
-    setupWheel("wheel-chainring", chainringList, chainringList.indexOf(selectedChainring), v => v, (val) => {
-      selectedChainring = val; localStorage.setItem("selectedChainring", val); updateCalculations();
-    });
-    setupWheel("wheel-sprocket", sprocketList, sprocketList.indexOf(selectedSprocket), v => v, (val) => {
-      selectedSprocket = val; localStorage.setItem("selectedSprocket", val); updateCalculations();
-    });
-    setupWheel("wheel-rpm", rpmList, rpmList.indexOf(selectedRPM), v => v, (val) => {
-      selectedRPM = val; localStorage.setItem("selectedRPM", val); updateCalculations();
-    });
-    setupWheel("wheel-distance", distanceList, distanceList.indexOf(selectedDistance), v => formatDistance(v), (val) => {
-      selectedDistance = val; localStorage.setItem("selectedDistance", val); updateCalculations();
-    });
-    setupWheel("wheel-tire", tireSpecs, selectedTireIndex, item => item.name, (_, idx) => {
-      selectedTireIndex = idx; localStorage.setItem("selectedTireIndex", idx); updateCalculations();
-    });
-
-    const tireModal = document.getElementById("tire-modal");
-    const wheelTireEl = document.getElementById("wheel-tire");
-    document.getElementById("open-tire-btn").addEventListener("click", () => {
-      tireModal.classList.add("open");
-      wheelTireEl.scrollTop = selectedTireIndex * ITEM_HEIGHT;
-    });
-    document.getElementById("close-tire-btn").addEventListener("click", () => {
-      tireModal.classList.remove("open");
-      clearFocus();
-    });
-    tireModal.addEventListener("click", (e) => {
-      if (e.target === tireModal) {
-        tireModal.classList.remove("open");
-        clearFocus();
-      }
-    });
-
-    // ==========================================
-    // 5. 音效 & 螢幕恆亮 (Wake Lock)
-    // ==========================================
-    let audioCtx = null;
-    function playBeep(type) {
+    function saveState() {
       try {
-        if (!audioCtx) {
-          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-          if (AudioContextClass) audioCtx = new AudioContextClass();
-        }
-        if (!audioCtx) return;
-        if (audioCtx.state === "suspended") audioCtx.resume();
-
-        const now = audioCtx.currentTime;
-        const makeTone = (freq, startOffset, duration) => {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(freq, now + startOffset);
-          gain.gain.setValueAtTime(0.25, now + startOffset);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(now + startOffset);
-          osc.stop(now + startOffset + duration);
-        };
-
-        if (type === "start") makeTone(980, 0, 0.11);
-        else if (type === "lap") makeTone(1200, 0, 0.08);
-        else if (type === "stop") { makeTone(880, 0, 0.09); makeTone(660, 0.12, 0.15); }
-        else if (type === "reset") makeTone(440, 0, 0.1);
-      } catch (_) {}
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
     }
 
-    let wakeLockSentinel = null;
-    async function requestWakeLock() {
+    function loadState() {
       try {
-        if ("wakeLock" in navigator && !wakeLockSentinel) {
-          wakeLockSentinel = await navigator.wakeLock.request("screen");
-          wakeLockSentinel.addEventListener("release", () => { wakeLockSentinel = null; });
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.config) {
+          state = Object.assign(state, parsed);
+          state.config = Object.assign(
+            { period: 'PM', hour12: 1, minute: 30, laps: 4, intervalSec: 60, count: 18, distanceKm: '' },
+            parsed.config
+          );
+          if (!Array.isArray(state.athletes)) state.athletes = [];
+          if (!Array.isArray(state.pendingQueue)) state.pendingQueue = [];
+          if (!Array.isArray(state.historyStack)) state.historyStack = [];
         }
-      } catch (_) {}
+      } catch (e) {}
     }
-    async function releaseWakeLock() {
-      try {
-        if (wakeLockSentinel) { await wakeLockSentinel.release(); wakeLockSentinel = null; }
-      } catch (_) {}
-    }
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && swState === "RUNNING") requestWakeLock();
-    });
 
     // ==========================================
-    // 6. 第二頁：迴轉碼錶邏輯
+    // 2. 工具函式
     // ==========================================
-    const swGearDisplay       = document.getElementById("sw-gear-display");
-    const swDistBadge         = document.getElementById("sw-dist-badge");
-    const swElapsedDisplay    = document.getElementById("sw-elapsed-display");
-    const swRunningLapLabel   = document.getElementById("sw-running-lap-label");
-    const swRunningLapDisplay = document.getElementById("sw-running-lap-display");
-    const swFrozenLapTime     = document.getElementById("sw-frozen-lap-time");
-    const swFrozenLapNum      = document.getElementById("sw-frozen-lap-num");
-    const swLapsContainer     = document.getElementById("sw-laps-container");
-    const swTotalCard         = document.getElementById("sw-total-card");
-    const swTotalTitle        = document.getElementById("sw-total-title");
-    const swTotalTime         = document.getElementById("sw-total-time");
-    const swTotalSpeed        = document.getElementById("sw-total-speed");
-    const swTotalRpm          = document.getElementById("sw-total-rpm");
-    const swStartStopBtn      = document.getElementById("sw-start-stop-btn");
-    const swStartStopText     = document.getElementById("sw-start-stop-text");
-    const swLapResetBtn       = document.getElementById("sw-lap-reset-btn");
-    const swLapResetText      = document.getElementById("sw-lap-reset-text");
-
-    function updateSwHeader() {
-      swGearDisplay.textContent = `${swChainring}t x ${swSprocket}t · ${tireSpecs[swTireIndex].name}`;
-      swDistBadge.textContent = `(${swLapDist}m)`;
+    function pad2(n) {
+      return String(Math.floor(Math.max(0, n))).padStart(2, '0');
     }
 
-    setupWheel("wheel-sw-dist", swLapDistList, swLapDistList.indexOf(swLapDist), v => `${v}m`, (val) => {
-      swLapDist = val; localStorage.setItem("swLapDist", val); updateSwHeader();
-    });
-    setupWheel("wheel-sw-chainring", chainringList, chainringList.indexOf(swChainring), v => `${v}t`, (val) => {
-      swChainring = val; localStorage.setItem("swChainring", val); updateSwHeader();
-    });
-    setupWheel("wheel-sw-sprocket", sprocketList, sprocketList.indexOf(swSprocket), v => `${v}t`, (val) => {
-      swSprocket = val; localStorage.setItem("swSprocket", val); updateSwHeader();
-    });
-    setupWheel("wheel-sw-tire", tireSpecs, swTireIndex, item => item.name, (_, idx) => {
-      swTireIndex = idx; localStorage.setItem("swTireIndex", idx); updateSwHeader();
-    });
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
 
-    const swSettingsModal = document.getElementById("sw-settings-modal");
-    openSwSettingsBtn.addEventListener("click", () => {
-      hideLapFullscreen();
-      swSettingsModal.classList.add("open");
-      document.getElementById("wheel-sw-dist").scrollTop = swLapDistList.indexOf(swLapDist) * ITEM_HEIGHT;
-      document.getElementById("wheel-sw-chainring").scrollTop = chainringList.indexOf(swChainring) * ITEM_HEIGHT;
-      document.getElementById("wheel-sw-sprocket").scrollTop = sprocketList.indexOf(swSprocket) * ITEM_HEIGHT;
-      document.getElementById("wheel-sw-tire").scrollTop = swTireIndex * ITEM_HEIGHT;
-    });
-    document.getElementById("close-sw-settings-btn").addEventListener("click", () => {
-      swSettingsModal.classList.remove("open");
-      clearFocus();
-    });
-    swSettingsModal.addEventListener("click", (e) => {
-      if (e.target === swSettingsModal) {
-        swSettingsModal.classList.remove("open");
-        clearFocus();
+    function to24Hour(period, hour12) {
+      const h = Number(hour12);
+      if (period === 'AM') return h === 12 ? 0 : h;
+      return h === 12 ? 12 : h + 12;
+    }
+
+    function from24Hour(h24) {
+      const period = h24 >= 12 ? 'PM' : 'AM';
+      let hour12 = h24 % 12;
+      if (hour12 === 0) hour12 = 12;
+      return { period, hour12 };
+    }
+
+    function secToHMS(totalSec) {
+      const s = ((totalSec % 86400) + 86400) % 86400;
+      const hh = Math.floor(s / 3600);
+      const mm = Math.floor((s % 3600) / 60);
+      const ss = s % 60;
+      return `${pad2(hh)}:${pad2(mm)}:${pad2(ss)}`;
+    }
+
+    function getTodayTimestampFromSec(startSec) {
+      const now = new Date();
+      const base = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+      return base.getTime() + startSec * 1000;
+    }
+
+    function formatClockMs(ms, withTenths = false) {
+      const d = new Date(ms);
+      const base = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+      if (!withTenths) return base;
+      const tenth = Math.floor(d.getMilliseconds() / 100);
+      return `${base}.${tenth}`;
+    }
+
+    function formatDuration(ms) {
+      if (ms == null || ms < 0) return '--:--.-';
+      const totalTenths = Math.floor(ms / 100);
+      const tenths = totalTenths % 10;
+      const totalSec = Math.floor(totalTenths / 10);
+      const sec = totalSec % 60;
+      const totalMin = Math.floor(totalSec / 60);
+      const min = totalMin % 60;
+      const hr = Math.floor(totalMin / 60);
+      if (hr > 0) {
+        return `${hr}:${pad2(min)}:${pad2(sec)}.${tenths}`;
       }
-    });
+      return `${pad2(min)}:${pad2(sec)}.${tenths}`;
+    }
 
-    let swState = "IDLE";
-    let startTimeMs = 0;
-    let lapStartMs = 0;
-    let rafId = null;
-    let recordedLaps = [];
+    function formatGap(diffMs) {
+      if (diffMs == null) return { text: '--', cls: 'empty' };
+      const roundedTenths = Math.round(diffMs / 100);
+      if (roundedTenths === 0) return { text: '0.0', cls: '' };
 
-    function formatStopwatchSeconds(sec) {
-      if (sec >= 60) {
-        const m = Math.floor(sec / 60);
-        const s = (sec - m * 60).toFixed(2).padStart(5, "0");
-        return `${m}:${s}`;
+      const sign = roundedTenths > 0 ? '+' : '-';
+      const cls = roundedTenths > 0 ? 'gap-slower' : 'gap-faster';
+      const absTenths = Math.abs(roundedTenths);
+      const tenths = absTenths % 10;
+      const totalSec = Math.floor(absTenths / 10);
+      const sec = totalSec % 60;
+      const totalMin = Math.floor(totalSec / 60);
+
+      if (totalMin > 0) {
+        return { text: `${sign}${totalMin}:${pad2(sec)}.${tenths}`, cls };
       }
-      return sec.toFixed(2).padStart(5, "0");
+      return { text: `${sign}${sec}.${tenths}`, cls };
     }
 
-    function formatShortLap(sec) {
-      const centi = Math.round(sec * 100);
-      const onesAndTenths = Math.floor((centi % 1000) / 10);
-      return (onesAndTenths / 10).toFixed(1);
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
     }
 
-    function getActualLapDist(nominalDist) {
-      if (nominalDist === 333) return 333.3333;
-      if (nominalDist === 166) return 166.6666;
-      return nominalDist;
+    // ==========================================
+    // 3. 第一頁：初始化與掃描出發單 (OCR)
+    // ==========================================
+    function initSelectOptions() {
+      const hourSel = document.getElementById('startHour');
+      for (let h = 1; h <= 12; h++) {
+        const opt = document.createElement('option');
+        opt.value = h;
+        opt.textContent = `${pad2(h)} 時`;
+        hourSel.appendChild(opt);
+      }
+
+      const minSel = document.getElementById('startMinute');
+      for (let m = 0; m < 60; m++) {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = `${pad2(m)} 分`;
+        minSel.appendChild(opt);
+      }
+
+      const lapsSel = document.getElementById('lapsSelect');
+      for (let l = 1; l <= 15; l++) {
+        const opt = document.createElement('option');
+        opt.value = l;
+        opt.textContent = `${l} 圈`;
+        lapsSel.appendChild(opt);
+      }
+
+      const countSel = document.getElementById('countSelect');
+      for (let c = 1; c <= 40; c++) {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = `${c} 人`;
+        countSel.appendChild(opt);
+      }
     }
 
-    function calcSwMetrics(actualDistanceMeters, timeSeconds) {
-      if (timeSeconds <= 0) return { speedKmh: 0, rpm: 0 };
-      const swWheelCircumferenceMeters = (tireSpecs[swTireIndex].diameterMM * Math.PI) / 1000.0;
-      const gearRatio = swChainring / swSprocket;
-      const developmentMeters = gearRatio * swWheelCircumferenceMeters;
-      const pedalRevolutions = actualDistanceMeters / developmentMeters;
-      const rpm = (pedalRevolutions / timeSeconds) * 60.0;
-      const speedKmh = (developmentMeters * rpm * 60.0) / 1000.0;
-      return { speedKmh, rpm };
+    function syncPage1InputsFromState() {
+      document.getElementById('startPeriod').value = state.config.period;
+      document.getElementById('startHour').value = state.config.hour12;
+      document.getElementById('startMinute').value = state.config.minute;
+      document.getElementById('lapsSelect').value = state.config.laps;
+      document.getElementById('intervalSelect').value = state.config.intervalSec;
+      document.getElementById('countSelect').value = state.config.count;
+      document.getElementById('distanceInput').value = state.config.distanceKm;
     }
 
-    function renderLapsList() {
-      if (recordedLaps.length === 0) {
-        swLapsContainer.innerHTML = `<div class="sw-empty-hint">尚無分段紀錄<br>📡 R500 簡報筆 (配置A) / 滑鼠盲按：<br>【小鍵(後退) / 左鍵 / S = 開始/停止】<br>【大鍵(前進) / 右鍵 / 滾輪 / D = 分段/歸零】</div>`;
+    function readPage1Config() {
+      state.config.period = document.getElementById('startPeriod').value;
+      state.config.hour12 = Number(document.getElementById('startHour').value);
+      state.config.minute = Number(document.getElementById('startMinute').value);
+      state.config.laps = Number(document.getElementById('lapsSelect').value);
+      state.config.intervalSec = Number(document.getElementById('intervalSelect').value);
+      state.config.count = Number(document.getElementById('countSelect').value);
+      state.config.distanceKm = document.getElementById('distanceInput').value.trim();
+    }
+
+    function parseStartListText(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsedAthletes = [];
+      const timeRegex = /\b([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?\b/;
+      const nocRegex = /\b([A-Z]{3})\b/g;
+      const ignoreNoc = new Set([
+        'SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT',
+        'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+        'OCA', 'UCI', 'NOC', 'DOB', 'FNL', 'PDF'
+      ]);
+
+      const configMatch = text.match(/(\d+(?:\.\d+)?)\s*km\s*[x×]\s*(\d+)\s*lap/i);
+      let detectedDist = null;
+      let detectedLaps = null;
+      if (configMatch) {
+        detectedDist = configMatch[1];
+        detectedLaps = Math.min(15, Math.max(1, parseInt(configMatch[2], 10)));
+      }
+
+      for (const line of lines) {
+        const tm = line.match(timeRegex);
+        if (!tm) continue;
+        if (/report|created|start\s*time/i.test(line)) continue;
+
+        const hh = parseInt(tm[1], 10);
+        const mm = parseInt(tm[2], 10);
+        const ss = tm[3] ? parseInt(tm[3], 10) : 0;
+        const startSec = hh * 3600 + mm * 60 + ss;
+
+        let rest = line.slice(tm.index + tm[0].length).trim();
+        let noc = '';
+        const nocMatches = [...rest.matchAll(nocRegex)].map(m => m[1]).filter(c => !ignoreNoc.has(c));
+        if (nocMatches.length > 0) {
+          noc = nocMatches[0];
+          const nocIdx = rest.indexOf(noc);
+          rest = rest.slice(0, nocIdx).trim();
+        }
+        rest = rest.replace(/^\d+\s*/, '').replace(/\d+\s*$/, '').trim();
+
+        parsedAthletes.push({ startSec, noc, name: rest });
+      }
+
+      return { parsedAthletes, detectedDist, detectedLaps };
+    }
+
+    async function handleScanFile(file) {
+      if (!file) return;
+      const statusEl = document.getElementById('scanStatus');
+      if (typeof Tesseract === 'undefined') {
+        statusEl.textContent = 'OCR 模組尚未載入完成，請確認網路連線後再試。';
         return;
       }
 
-      swLapsContainer.innerHTML = recordedLaps.map((lap) => `
-        <div class="sw-lap-item">
-          <div class="sw-lap-dist">${lap.cumDist}m (分段 ${lap.lapDist}m)</div>
-          <div class="sw-lap-detail">分段秒數: ${lap.lapSec.toFixed(2)}秒</div>
-          <div class="sw-lap-detail">速度: ${lap.speedKmh.toFixed(1)} km/h</div>
-          <div class="sw-lap-detail">迴轉: ${lap.rpm.toFixed(1)} RPM</div>
-        </div>
-      `).join("");
-      swLapsContainer.scrollTop = swLapsContainer.scrollHeight;
+      statusEl.textContent = '正在掃描辨識出發單，請稍候...';
+      try {
+        const result = await Tesseract.recognize(file, 'eng', {
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              statusEl.textContent = `辨識中... ${Math.round(m.progress * 100)}%`;
+            }
+          }
+        });
+
+        const { parsedAthletes, detectedDist, detectedLaps } = parseStartListText(result.data.text || '');
+
+        if (parsedAthletes.length === 0) {
+          statusEl.textContent = '未偵測到出發時間格式，請拍清晰一點或手動輸入。';
+          return;
+        }
+
+        const firstSec = parsedAthletes[0].startSec;
+        const h24 = Math.floor(firstSec / 3600);
+        const m = Math.floor((firstSec % 3600) / 60);
+        const { period, hour12 } = from24Hour(h24);
+        state.config.period = period;
+        state.config.hour12 = hour12;
+        state.config.minute = m;
+        state.config.count = Math.min(40, Math.max(1, parsedAthletes.length));
+
+        if (parsedAthletes.length >= 2) {
+          const diff = parsedAthletes[1].startSec - parsedAthletes[0].startSec;
+          if ([30, 60, 90, 120].includes(diff)) {
+            state.config.intervalSec = diff;
+          }
+        }
+        if (detectedLaps) state.config.laps = detectedLaps;
+        if (detectedDist) state.config.distanceKm = detectedDist;
+
+        state.scannedRoster = parsedAthletes.slice(0, 40);
+        syncPage1InputsFromState();
+        saveState();
+        statusEl.textContent = `已辨識 ${state.scannedRoster.length} 位選手資訊，按下「確認」可檢視與修改！`;
+        showToast(`成功帶入 ${state.scannedRoster.length} 位選手`);
+      } catch (err) {
+        statusEl.textContent = '掃描失敗，請重試或直接手動輸入。';
+      }
     }
 
-    function recordNewLap(nowMs, isFinalStop = false) {
-      const lapSec = Math.max(0, (nowMs - lapStartMs) / 1000.0);
-      if (lapSec <= 0.05) return;
+    // ==========================================
+    // 4. 第二頁：選手出發名單
+    // ==========================================
+    function prepareAthletesForPage2() {
+      readPage1Config();
+      const baseStartSec = to24Hour(state.config.period, state.config.hour12) * 3600 + state.config.minute * 60;
+      const count = state.config.count;
+      const interval = state.config.intervalSec;
 
-      const lapNumber = recordedLaps.length + 1;
-      const cumDist = lapNumber * swLapDist;
-      const actualDist = getActualLapDist(swLapDist);
-      const { speedKmh, rpm } = calcSwMetrics(actualDist, lapSec);
+      const nextAthletes = [];
+      for (let i = 0; i < count; i++) {
+        const scanned = state.scannedRoster && state.scannedRoster[i];
+        const existing = state.athletes[i];
 
-      recordedLaps.push({
-        lapNumber,
-        lapDist: swLapDist,
-        actualDist,
-        cumDist,
-        lapSec,
-        speedKmh,
-        rpm
+        if (scanned) {
+          nextAthletes.push({
+            id: `ath_${i + 1}`,
+            order: i + 1,
+            startSec: scanned.startSec,
+            manualTime: true,
+            noc: scanned.noc || '',
+            name: scanned.name || '',
+            timestamps: existing ? existing.timestamps : []
+          });
+        } else if (existing) {
+          nextAthletes.push({
+            ...existing,
+            id: `ath_${i + 1}`,
+            order: i + 1,
+            startSec: existing.manualTime ? existing.startSec : baseStartSec + i * interval
+          });
+        } else {
+          nextAthletes.push({
+            id: `ath_${i + 1}`,
+            order: i + 1,
+            startSec: baseStartSec + i * interval,
+            manualTime: false,
+            noc: '',
+            name: '',
+            timestamps: []
+          });
+        }
+      }
+      state.athletes = nextAthletes;
+      state.scannedRoster = null;
+
+      if (state.targetAthleteId && !state.athletes.some(a => a.id === state.targetAthleteId)) {
+        state.targetAthleteId = null;
+      }
+    }
+
+    function renderPage2() {
+      const listEl = document.getElementById('rosterList');
+      listEl.innerHTML = '';
+
+      state.athletes.forEach((ath, idx) => {
+        const row = document.createElement('div');
+        row.className = 'roster-row';
+
+        const timeBtn = document.createElement('button');
+        timeBtn.type = 'button';
+        timeBtn.className = 'roster-time-btn';
+        timeBtn.textContent = secToHMS(ath.startSec);
+        timeBtn.addEventListener('click', () => openTimeEditModal(ath.id));
+
+        const nocInput = document.createElement('input');
+        nocInput.type = 'text';
+        nocInput.className = 'roster-noc-input';
+        nocInput.maxLength = 6;
+        nocInput.placeholder = '代碼';
+        nocInput.value = ath.noc;
+        nocInput.addEventListener('input', e => {
+          ath.noc = e.target.value.toUpperCase();
+          saveState();
+        });
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.className = 'roster-name-input';
+        nameInput.placeholder = `選手 ${idx + 1}（可留白）`;
+        nameInput.value = ath.name;
+        nameInput.addEventListener('input', e => {
+          ath.name = e.target.value;
+          saveState();
+        });
+
+        const isSelected = state.targetAthleteId === ath.id;
+        const targetBtn = document.createElement('button');
+        targetBtn.type = 'button';
+        targetBtn.className = `roster-target-btn ${isSelected ? 'selected' : ''}`;
+        targetBtn.textContent = isSelected ? '★' : '☆';
+        targetBtn.title = isSelected ? '取消指定基準選手' : '指定為秒差基準選手';
+        targetBtn.addEventListener('click', () => {
+          state.targetAthleteId = isSelected ? null : ath.id;
+          saveState();
+          renderPage2();
+        });
+
+        row.appendChild(timeBtn);
+        row.appendChild(nocInput);
+        row.appendChild(nameInput);
+        row.appendChild(targetBtn);
+        listEl.appendChild(row);
       });
-
-      const shortText = formatShortLap(lapSec);
-      swFrozenLapTime.textContent = shortText;
-      swFrozenLapNum.textContent = isFinalStop ? `Lap ${lapNumber} (終點)` : `Lap ${lapNumber}`;
-      lapStartMs = nowMs;
-      renderLapsList();
-
-      if (!isFinalStop) {
-        showLapFullscreen(shortText, lapNumber, cumDist);
-      }
     }
 
-    function tick() {
-      if (swState !== "RUNNING") return;
-      const now = performance.now();
-      const elapsedSec = Math.max(0, (now - startTimeMs) / 1000.0);
-      const currentLapSec = Math.max(0, (now - lapStartMs) / 1000.0);
-
-      swElapsedDisplay.textContent = formatStopwatchSeconds(elapsedSec);
-      swRunningLapDisplay.textContent = formatStopwatchSeconds(currentLapSec);
-      swRunningLapLabel.textContent = `分段時間 (Lap ${recordedLaps.length + 1})`;
-      rafId = requestAnimationFrame(tick);
+    function openTimeEditModal(athleteId) {
+      const ath = state.athletes.find(a => a.id === athleteId);
+      if (!ath) return;
+      editingAthleteId = athleteId;
+      const s = ((ath.startSec % 86400) + 86400) % 86400;
+      document.getElementById('editHour').value = pad2(Math.floor(s / 3600));
+      document.getElementById('editMin').value = pad2(Math.floor((s % 3600) / 60));
+      document.getElementById('editSec').value = pad2(s % 60);
+      document.getElementById('timeEditTargetLabel').textContent =
+        `調整「${ath.name || `選手 ${ath.order}`}」的出發時間`;
+      document.getElementById('timeEditModal').classList.add('open');
     }
 
-    function handleStartStopAction(customNowMs) {
-      const now = customNowMs ?? performance.now();
-      if (swState === "IDLE" || swState === "STOPPED") {
-        if (swState === "STOPPED") resetStopwatch(true);
-        hideLapFullscreen();
-        startTimeMs = now;
-        lapStartMs = now;
-        swState = "RUNNING";
-        swStartStopText.textContent = "停止";
-        swLapResetText.textContent = "分段";
-        swTotalCard.classList.remove("visible");
-        playBeep("start");
-        requestWakeLock();
-        rafId = requestAnimationFrame(tick);
-      } else if (swState === "RUNNING") {
-        hideLapFullscreen();
-        cancelAnimationFrame(rafId);
-        swState = "STOPPED";
-        swStartStopText.textContent = "開始";
-        swLapResetText.textContent = "歸零";
-        playBeep("stop");
-        releaseWakeLock();
-
-        const totalElapsedSec = Math.max(0, (now - startTimeMs) / 1000.0);
-        const finalLapSec = Math.max(0, (now - lapStartMs) / 1000.0);
-
-        recordNewLap(now, true);
-
-        swElapsedDisplay.textContent = formatStopwatchSeconds(totalElapsedSec);
-        swRunningLapDisplay.textContent = formatStopwatchSeconds(finalLapSec);
-        swRunningLapLabel.textContent = `分段時間 (Lap ${recordedLaps.length})`;
-
-        const totalNominalDistance = recordedLaps.length * swLapDist;
-        const totalActualDistance = recordedLaps.reduce((sum, item) => sum + item.actualDist, 0);
-        const totalMetrics = calcSwMetrics(totalActualDistance, totalElapsedSec);
-
-        swTotalTitle.textContent = `🏁 全程總計 (${totalNominalDistance}m / ${recordedLaps.length}圈)`;
-        swTotalTime.textContent  = `${formatStopwatchSeconds(totalElapsedSec)}秒`;
-        swTotalSpeed.textContent = `${totalMetrics.speedKmh.toFixed(1)} km/h`;
-        swTotalRpm.textContent   = `${totalMetrics.rpm.toFixed(1)} RPM`;
-        swTotalCard.classList.add("visible");
-      }
-    }
-
-    function resetStopwatch(silent = false) {
-      hideLapFullscreen();
-      cancelAnimationFrame(rafId);
-      swState = "IDLE";
-      recordedLaps = [];
-      swStartStopText.textContent = "開始";
-      swLapResetText.textContent = "分段";
-      swElapsedDisplay.textContent = "00.00";
-      swRunningLapDisplay.textContent = "00.00";
-      swRunningLapLabel.textContent = "分段時間 (Lap 1)";
-      swFrozenLapTime.textContent = "0.0";
-      swFrozenLapNum.textContent = "上圈秒數";
-      swTotalCard.classList.remove("visible");
-      releaseWakeLock();
-      if (!silent) playBeep("reset");
-      renderLapsList();
-    }
-
-    function handleLapResetAction(customNowMs) {
-      const now = customNowMs ?? performance.now();
-      if (swState === "RUNNING") {
-        playBeep("lap");
-        recordNewLap(now, false);
-        swRunningLapLabel.textContent = `分段時間 (Lap ${recordedLaps.length + 1})`;
-      } else if (swState === "STOPPED") {
-        resetStopwatch(false);
-      }
+    function closeTimeEditModal() {
+      editingAthleteId = null;
+      document.getElementById('timeEditModal').classList.remove('open');
     }
 
     // ==========================================
-    // 7. R500 簡報筆 (配置 A) + 鍵盤 (S/D) + 滑鼠盲按控制
+    // 5. 第三頁：即時計時、排序與秒差
     // ==========================================
-    let lastAnyActionMs = 0;
-    let pendingStartStopTimer = null;
-
-    function cancelPendingStartStop() {
-      if (pendingStartStopTimer !== null) {
-        clearTimeout(pendingStartStopTimer);
-        pendingStartStopTimer = null;
+    function getAthleteStats(ath) {
+      const lapsDone = ath.timestamps.length;
+      if (lapsDone === 0) {
+        return { lapsDone: 0, lastLapMs: null, totalMs: null };
       }
-    }
-
-    function flashButtonVisual(btnEl) {
-      btnEl.classList.add("key-pressed");
-      setTimeout(() => btnEl.classList.remove("key-pressed"), 120);
-    }
-
-    function canTriggerRemoteControl() {
-      const isStopwatchActive = pageSw.classList.contains("active");
-      const isModalClosed = !swSettingsModal.classList.contains("open") && !tireModal.classList.contains("open");
-      return isStopwatchActive && isModalClosed;
-    }
-
-    function isPointNearLapButton(clientX, clientY) {
-      const rect = swLapResetBtn.getBoundingClientRect();
-      const pad = 40;
-      return (
-        clientX >= rect.left - pad &&
-        clientX <= rect.right + pad &&
-        clientY >= rect.top - pad &&
-        clientY <= rect.bottom + pad
-      );
-    }
-
-    function triggerStartStopSafe(delayMs = 0) {
-      const pressTimeMs = performance.now();
-      if (pressTimeMs - lastAnyActionMs < 450) return;
-
-      cancelPendingStartStop();
-
-      const execute = () => {
-        pendingStartStopTimer = null;
-        if (performance.now() - lastAnyActionMs < 450) return;
-        lastAnyActionMs = performance.now();
-        flashButtonVisual(swStartStopBtn);
-        handleStartStopAction(pressTimeMs);
+      const startTs = getTodayTimestampFromSec(ath.startSec);
+      const lastTs = ath.timestamps[lapsDone - 1];
+      const prevTs = lapsDone === 1 ? startTs : ath.timestamps[lapsDone - 2];
+      return {
+        lapsDone,
+        lastLapMs: lastTs - prevTs,
+        totalMs: lastTs - startTs
       };
-
-      if (delayMs > 0) {
-        pendingStartStopTimer = setTimeout(execute, delayMs);
-      } else {
-        execute();
-      }
     }
 
-    function triggerLapResetSafe() {
-      cancelPendingStartStop();
-      const now = performance.now();
-      if (now - lastAnyActionMs < 350) return;
-      lastAnyActionMs = now;
-      flashButtonVisual(swLapResetBtn);
-      handleLapResetAction(now);
+    function getSortedAthletes() {
+      return state.athletes
+        .map(ath => ({ ath, stats: getAthleteStats(ath) }))
+        .sort((a, b) => {
+          if (b.stats.lapsDone !== a.stats.lapsDone) {
+            return b.stats.lapsDone - a.stats.lapsDone;
+          }
+          if (a.stats.lapsDone > 0) {
+            return a.stats.totalMs - b.stats.totalMs;
+          }
+          return a.ath.order - b.ath.order;
+        });
     }
 
-    // A) 畫面圓鈕本體
-    swLapResetBtn.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 && e.button !== undefined) return;
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      clearFocus();
-      triggerLapResetSafe();
-    });
+    function renderQueue() {
+      const banner = document.getElementById('queueBanner');
+      const countEl = document.getElementById('queueCount');
+      const chipsEl = document.getElementById('queueChips');
 
-    swStartStopBtn.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 && e.button !== undefined) return;
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      clearFocus();
-      triggerStartStopSafe(0);
-    });
-
-    // B) Logitech R500 / R500s 簡報筆 (配置 A) & 鍵盤監聽
-    const LAP_RESET_KEYS      = new Set(["KeyD", "ArrowRight", "Right", "ArrowDown", "Down", "PageDown"]);
-    const LAP_RESET_KEYCODES  = new Set([39, 40, 34]);
-    const START_STOP_KEYS     = new Set(["KeyS", "ArrowLeft", "Left", "ArrowUp", "Up", "PageUp"]);
-    const START_STOP_KEYCODES = new Set([37, 38, 33]);
-
-    window.addEventListener("keydown", (e) => {
-      if (e.repeat || !canTriggerRemoteControl()) return;
-
-      const code = e.code || "";
-      const key  = e.key || "";
-      const keyLower = key.toLowerCase();
-      const kc = e.keyCode || e.which || 0;
-
-      const isLapKey =
-        LAP_RESET_KEYS.has(code) ||
-        LAP_RESET_KEYS.has(key) ||
-        LAP_RESET_KEYCODES.has(kc) ||
-        keyLower === "d";
-
-      const isStartStopKey =
-        START_STOP_KEYS.has(code) ||
-        START_STOP_KEYS.has(key) ||
-        START_STOP_KEYCODES.has(kc) ||
-        keyLower === "s";
-
-      if (isLapKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        triggerLapResetSafe();
-      } else if (isStartStopKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        triggerStartStopSafe(0);
-      }
-    }, true);
-
-    // C) 全畫面滑鼠按鍵監聽（盲按常駐開啟）
-    window.addEventListener("pointerdown", (e) => {
-      if (!canTriggerRemoteControl()) return;
-
-      if (
-        e.button === 4 ||
-        e.button === 2 ||
-        e.button === 1 ||
-        (e.buttons & 2) === 2 ||
-        (e.buttons & 16) === 16
-      ) {
-        e.preventDefault();
-        e.stopPropagation();
-        triggerLapResetSafe();
+      if (state.pendingQueue.length === 0) {
+        banner.classList.remove('has-items');
+        chipsEl.innerHTML = '';
         return;
       }
 
-      if (e.button === 3 || (e.buttons & 8) === 8) {
-        e.preventDefault();
-        e.stopPropagation();
-        triggerStartStopSafe(0);
-        return;
-      }
+      banner.classList.add('has-items');
+      countEl.textContent = `${state.pendingQueue.length} 筆`;
+      chipsEl.innerHTML = '';
 
-      if (e.target.closest(".top-bar") || e.target.closest(".modal-backdrop")) {
-        return;
-      }
+      state.pendingQueue.forEach((ts, idx) => {
+        const chip = document.createElement('span');
+        chip.className = `queue-chip ${idx === 0 ? 'active-first' : ''}`;
+        chip.innerHTML = `<span>${formatClockMs(ts, true)}</span>`;
 
-      if (e.target.closest("#sw-lap-reset-btn") || isPointNearLapButton(e.clientX, e.clientY)) {
-        e.preventDefault();
-        e.stopPropagation();
-        triggerLapResetSafe();
-        return;
-      }
-
-      if (e.button === 0) {
-        e.preventDefault();
-        triggerStartStopSafe(120);
-      }
-    });
-
-    // D) 滑鼠右鍵選單 (contextmenu) 攔截為分段
-    window.addEventListener("contextmenu", (e) => {
-      if (!canTriggerRemoteControl()) return;
-      if (e.target.closest(".top-bar")) return;
-      e.preventDefault();
-      e.stopPropagation();
-      triggerLapResetSafe();
-    }, true);
-
-    // E) 滑鼠滾輪撥動 -> 分段
-    let lastWheelRawMs = 0;
-    window.addEventListener("wheel", (e) => {
-      if (!canTriggerRemoteControl()) return;
-      e.preventDefault();
-      const now = performance.now();
-      const gap = now - lastWheelRawMs;
-      lastWheelRawMs = now;
-      if (gap < 180) return;
-      triggerLapResetSafe();
-    }, { passive: false });
-
-    ["mouseup", "auxclick"].forEach((evtName) => {
-      window.addEventListener(evtName, (e) => {
-        if (!canTriggerRemoteControl()) return;
-        if (e.button === 2 || e.button === 3 || e.button === 4) {
-          e.preventDefault();
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'queue-chip-del';
+        delBtn.textContent = '×';
+        delBtn.title = '移除此筆時間';
+        delBtn.addEventListener('click', e => {
           e.stopPropagation();
+          const removed = state.pendingQueue.splice(idx, 1)[0];
+          state.historyStack.push({ type: 'REMOVE_QUEUE', index: idx, timestamp: removed });
+          renderPage3();
+          saveState();
+        });
+
+        chip.appendChild(delBtn);
+        chipsEl.appendChild(chip);
+      });
+    }
+
+    function renderPage3() {
+      const listPanel = document.getElementById('p3ListPanel');
+      const cardsEl = document.getElementById('timingCards');
+      const sorted = getSortedAthletes();
+      const targetLaps = state.config.laps;
+      const hasPending = state.pendingQueue.length > 0;
+
+      const targetObj = state.targetAthleteId
+        ? sorted.find(item => item.ath.id === state.targetAthleteId)
+        : null;
+      const hasTarget = Boolean(targetObj);
+
+      listPanel.classList.toggle('has-target', hasTarget);
+      document.getElementById('btnUndo').disabled = state.historyStack.length === 0;
+      renderQueue();
+
+      cardsEl.innerHTML = '';
+      let currentRank = 0;
+
+      sorted.forEach(({ ath, stats }) => {
+        const isZero = stats.lapsDone === 0;
+        const isFinished = stats.lapsDone >= targetLaps;
+        const isTarget = hasTarget && ath.id === targetObj.ath.id;
+        if (!isZero) currentRank++;
+
+        const card = document.createElement('div');
+        card.className = [
+          'athlete-card',
+          isZero ? 'dimmed' : '',
+          isFinished ? 'finished' : '',
+          isTarget ? 'is-target' : '',
+          hasPending && !isFinished ? 'selectable' : ''
+        ].join(' ').trim();
+
+        const displayName = escapeHtml(ath.name.trim() || `選手 ${ath.order}`);
+        const safeNoc = escapeHtml(ath.noc);
+        const rankText = isZero ? '-' : currentRank;
+        const rankClass = !isZero && currentRank === 1 ? 'rank-cell rank-1' : 'rank-cell';
+
+        const lapBadgeClass = isFinished
+          ? 'lap-badge done'
+          : isZero
+            ? 'lap-badge zero'
+            : 'lap-badge';
+        const lapText = isFinished ? `${stats.lapsDone}完` : `${stats.lapsDone}圈`;
+
+        let lapGapHtml = '';
+        let totalGapHtml = '';
+        if (hasTarget) {
+          if (isTarget) {
+            lapGapHtml = `<div class="time-cell col-gap gap-base">基準</div>`;
+            totalGapHtml = `<div class="time-cell col-gap gap-base">基準</div>`;
+          } else {
+            const lapDiff =
+              stats.lastLapMs != null && targetObj.stats.lastLapMs != null
+                ? stats.lastLapMs - targetObj.stats.lastLapMs
+                : null;
+            const lapGap = formatGap(lapDiff);
+            lapGapHtml = `<div class="time-cell col-gap ${lapGap.cls}">${lapGap.text}</div>`;
+
+            // 完成圈數不同不比較總秒差
+            const totalDiff =
+              stats.lapsDone > 0 && stats.lapsDone === targetObj.stats.lapsDone
+                ? stats.totalMs - targetObj.stats.totalMs
+                : null;
+            const totalGap = formatGap(totalDiff);
+            totalGapHtml = `<div class="time-cell col-gap ${totalGap.cls}">${totalGap.text}</div>`;
+          }
         }
-      }, true);
-    });
 
-    updateCalculations();
-    updateSwHeader();
+        card.innerHTML = `
+          <div class="${rankClass}">${rankText}</div>
+          <div class="name-cell">
+            ${safeNoc ? `<div class="noc-tag">${safeNoc}</div>` : ''}
+            <div class="athlete-name">${isTarget ? '★ ' : ''}${displayName}</div>
+          </div>
+          <div class="lap-cell">
+            <span class="${lapBadgeClass}">${lapText}</span>
+          </div>
+          <div class="time-cell ${isZero ? 'empty' : ''}">${formatDuration(stats.lastLapMs)}</div>
+          ${lapGapHtml}
+          <div class="time-cell total ${isZero ? 'empty' : ''}">${formatDuration(stats.totalMs)}</div>
+          ${totalGapHtml}
+        `;
 
-    // ===== 藍牙手把監聽（防錯相容版，僅啟用 L / ZL） =====
-    (function () {
+        card.addEventListener('click', () => assignPendingTimeToAthlete(ath.id));
+        cardsEl.appendChild(card);
+      });
+    }
+
+    function recordTimestamp() {
+      const nowMs = Date.now();
+      state.pendingQueue.push(nowMs);
+      state.historyStack.push({ type: 'RECORD', timestamp: nowMs });
+      renderPage3();
+      saveState();
+    }
+
+    function assignPendingTimeToAthlete(athleteId) {
+      if (state.pendingQueue.length === 0) {
+        showToast('請先按下「紀錄時間」');
+        return;
+      }
+
+      const ath = state.athletes.find(a => a.id === athleteId);
+      if (!ath) return;
+
+      if (ath.timestamps.length >= state.config.laps) {
+        showToast(`${ath.name || `選手 ${ath.order}`} 已完成全部 ${state.config.laps} 圈`);
+        return;
+      }
+
+      const candidateTs = state.pendingQueue[0];
+      const startTs = getTodayTimestampFromSec(ath.startSec);
+      const prevTs = ath.timestamps.length === 0 ? startTs : ath.timestamps[ath.timestamps.length - 1];
+
+      if (candidateTs < prevTs) {
+        showToast(`時間早於出發或上一圈時間（出發 ${secToHMS(ath.startSec)}）`);
+        return;
+      }
+
+      const assignedTs = state.pendingQueue.shift();
+      ath.timestamps.push(assignedTs);
+      state.historyStack.push({
+        type: 'ASSIGN',
+        athleteId: ath.id,
+        timestamp: assignedTs
+      });
+
+      renderPage3();
+      saveState();
+    }
+
+    function undoLastAction() {
+      if (state.historyStack.length === 0) return;
+      const last = state.historyStack.pop();
+
+      if (last.type === 'RECORD') {
+        const idx = state.pendingQueue.lastIndexOf(last.timestamp);
+        if (idx !== -1) state.pendingQueue.splice(idx, 1);
+        showToast('已復原：取消剛紀錄的時間');
+      } else if (last.type === 'ASSIGN') {
+        const ath = state.athletes.find(a => a.id === last.athleteId);
+        if (ath && ath.timestamps.length > 0) {
+          ath.timestamps.pop();
+        }
+        state.pendingQueue.unshift(last.timestamp);
+        showToast('已復原：退回上一筆分配');
+      } else if (last.type === 'REMOVE_QUEUE') {
+        state.pendingQueue.splice(last.index, 0, last.timestamp);
+        showToast('已復原：恢復待分配時間');
+      }
+
+      renderPage3();
+      saveState();
+    }
+
+    // ==========================================
+    // 6. 頁面切換、即時時鐘與按鈕事件綁定
+    // ==========================================
+    function showPage(pageNum) {
+      state.currentPage = pageNum;
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById(`page${pageNum}`).classList.add('active');
+      if (pageNum === 2) renderPage2();
+      if (pageNum === 3) renderPage3();
+      saveState();
+    }
+
+    function startLiveClock() {
+      const clockEl = document.getElementById('liveClock');
+      function tick() {
+        clockEl.textContent = formatClockMs(Date.now(), false);
+      }
+      tick();
+      setInterval(tick, 200);
+    }
+
+    function bindEvents() {
+      // 第一頁
+      document.getElementById('btnScanStartList').addEventListener('click', () => {
+        document.getElementById('scanFileInput').click();
+      });
+
+      document.getElementById('scanFileInput').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        handleScanFile(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btnToPage2').addEventListener('click', () => {
+        prepareAthletesForPage2();
+        showPage(2);
+      });
+
+      // 第二頁
+      document.getElementById('btnBackToPage1').addEventListener('click', () => {
+        showPage(1);
+      });
+
+      document.getElementById('btnToPage3').addEventListener('click', () => {
+        showPage(3);
+      });
+
+      // 出發時間微調 Modal
+      document.getElementById('btnCancelTimeEdit').addEventListener('click', closeTimeEditModal);
+      document.getElementById('btnSaveTimeEdit').addEventListener('click', () => {
+        const ath = state.athletes.find(a => a.id === editingAthleteId);
+        if (ath) {
+          const h = Math.min(23, Math.max(0, parseInt(document.getElementById('editHour').value, 10) || 0));
+          const m = Math.min(59, Math.max(0, parseInt(document.getElementById('editMin').value, 10) || 0));
+          const s = Math.min(59, Math.max(0, parseInt(document.getElementById('editSec').value, 10) || 0));
+          ath.startSec = h * 3600 + m * 60 + s;
+          ath.manualTime = true;
+          saveState();
+          renderPage2();
+        }
+        closeTimeEditModal();
+      });
+
+      // 第三頁（僅限按鈕本身觸發，不綁定全畫面）
+      document.getElementById('btnRecordTime').addEventListener('click', recordTimestamp);
+      document.getElementById('btnUndo').addEventListener('click', undoLastAction);
+
+      document.getElementById('btnFinishRace').addEventListener('click', () => {
+        document.getElementById('finishModal').classList.add('open');
+      });
+
+      document.getElementById('btnCancelFinish').addEventListener('click', () => {
+        document.getElementById('finishModal').classList.remove('open');
+      });
+
+      document.getElementById('btnFinishToRoster').addEventListener('click', () => {
+        document.getElementById('finishModal').classList.remove('open');
+        showPage(2);
+      });
+
+      document.getElementById('btnFinishResetAll').addEventListener('click', () => {
+        document.getElementById('finishModal').classList.remove('open');
+        state.athletes = [];
+        state.targetAthleteId = null;
+        state.pendingQueue = [];
+        state.historyStack = [];
+        state.scannedRoster = null;
+        saveState();
+        showPage(1);
+        showToast('已結束並重設賽事');
+      });
+    }
+
+    // ==========================================
+    // 7. 藍牙手把靜默監聽（僅啟用 L / ZL）
+    // ==========================================
+    (function initGamepadListener() {
       const prevBtn = {};
       let lastPadTrigger = 0;
       const PAD_DEBOUNCE_MS = 250;
@@ -1793,20 +1841,14 @@
       const BTN_RECORD = 4; // L 鍵：紀錄時間
       const BTN_UNDO = 6;   // ZL 鍵：復原
 
-      function findVisibleBtn(id, keywords) {
-        const byId = document.getElementById(id);
-        if (byId && byId.getBoundingClientRect().width > 0) return byId;
-        return Array.from(document.querySelectorAll('button')).find(
-          b => keywords.some(k => b.textContent.includes(k)) && b.getBoundingClientRect().width > 0
-        ) || null;
+      function isTimingActive() {
+        const finishOpen = document.getElementById('finishModal').classList.contains('open');
+        return state.currentPage === 3 && !finishOpen;
       }
 
       function pollGamepad() {
         try {
           const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-          const recordBtn = findVisibleBtn('btnRecordTime', ['紀錄', '記錄']);
-          const undoBtn = findVisibleBtn('btnUndo', ['復原']);
-          const modalOpen = Boolean(document.querySelector('.modal-backdrop.open'));
           const now = performance.now();
 
           for (const pad of pads) {
@@ -1819,12 +1861,15 @@
               const pressed = typeof btn === 'object' ? (btn.pressed || btn.value > 0.5) : btn > 0.5;
               const wasPressed = Boolean(prev[idx]);
 
-              if (pressed && !wasPressed && recordBtn && !modalOpen && now - lastPadTrigger >= PAD_DEBOUNCE_MS) {
+              if (pressed && !wasPressed && isTimingActive() && now - lastPadTrigger >= PAD_DEBOUNCE_MS) {
                 lastPadTrigger = now;
                 if (idx === BTN_RECORD) {
-                  recordBtn.click();
-                } else if (idx === BTN_UNDO && undoBtn && !undoBtn.disabled) {
-                  undoBtn.click();
+                  recordTimestamp();
+                  const recBtn = document.getElementById('btnRecordTime');
+                  recBtn.classList.add('pad-pressed');
+                  setTimeout(() => recBtn.classList.remove('pad-pressed'), 100);
+                } else if (idx === BTN_UNDO) {
+                  undoLastAction();
                 }
               }
               prev[idx] = pressed;
@@ -1832,9 +1877,7 @@
 
             prevBtn[pad.index] = prev;
           }
-        } catch (err) {
-          // 忽略單次讀取異常，避免監聽迴圈中斷
-        }
+        } catch (err) {}
         requestAnimationFrame(pollGamepad);
       }
 
@@ -1842,72 +1885,20 @@
     })();
 
     // ==========================================
-    // 8. Service Worker 離線快取註冊 (v7)
+    // 8. 啟動與 Service Worker 離線快取註冊
     // ==========================================
-    async function initOfflineSupport() {
-      if (!("serviceWorker" in navigator)) return;
-      try {
-        const reg = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
-        await reg.update();
-        await navigator.serviceWorker.ready;
+    initSelectOptions();
+    loadState();
+    syncPage1InputsFromState();
+    bindEvents();
+    startLiveClock();
+    showPage(state.currentPage || 1);
 
-        if ("caches" in window) {
-          const cache = await caches.open("ratios-sw-cache-v7");
-          await cache.addAll([window.location.href, "./", "./index.html", "./scorer.html"]).catch(() => {});
-        }
-      } catch (_) {}
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
     }
-
-    window.addEventListener("load", initOfflineSupport);
-
-    // ===== 藍牙手把監聽（僅啟用 L / ZL） =====
-    const prevBtn = {};
-    let lastPadTrigger = 0;
-    const PAD_DEBOUNCE_MS = 250; // 防止手指微抖連按
-
-    const BTN_RECORD = 4; // L 鍵：紀錄時間
-    const BTN_UNDO = 6;   // ZL 鍵：復原
-
-    function isTimingActive() {
-      const finishOpen = document.getElementById('finishModal').classList.contains('open');
-      return state.currentPage === 3 && !finishOpen;
-    }
-
-    function pollGamepad() {
-      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-
-      for (const pad of pads) {
-        if (!pad) continue;
-        const prev = prevBtn[pad.index] || {};
-        const now = performance.now();
-
-        [BTN_RECORD, BTN_UNDO].forEach(idx => {
-          const btn = pad.buttons[idx];
-          if (!btn) return;
-          const pressed = typeof btn === 'object' ? (btn.pressed || btn.value > 0.5) : btn > 0.5;
-          const wasPressed = Boolean(prev[idx]);
-
-          // 只在第三頁且「剛按下」的瞬間觸發
-          if (pressed && !wasPressed && isTimingActive()) {
-            if (now - lastPadTrigger >= PAD_DEBOUNCE_MS) {
-              lastPadTrigger = now;
-              if (idx === BTN_RECORD) {
-                recordTimestamp();
-              } else if (idx === BTN_UNDO) {
-                undoLastAction();
-              }
-            }
-          }
-          prev[idx] = pressed;
-        });
-
-        prevBtn[pad.index] = prev;
-      }
-
-      requestAnimationFrame(pollGamepad);
-    }
-
-    requestAnimationFrame(pollGamepad);
   </script>
 </body>
 </html>
