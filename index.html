@@ -54,18 +54,19 @@
       gap: 10px;
     }
 
-    /* 頂部導覽列（支援 3 個分頁且不換行） */
+/* 頂部導覽列（支援 3 個分頁 + 右上角操作區） */
     .top-bar {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 6px 8px;
       min-height: 36px;
       flex-shrink: 0;
     }
 
     .seg-control {
-      flex: 1;
+      flex: 1 1 215px;
       display: flex;
       background: #1c1c1e;
       border-radius: 9px;
@@ -81,7 +82,7 @@
       background: transparent;
       border: none;
       color: #8e8e93;
-      font-size: clamp(12px, 3.3vw, 14px);
+      font-size: clamp(12px, 3.2vw, 14px);
       font-weight: 700;
       padding: 6px 4px;
       border-radius: 7px;
@@ -99,24 +100,50 @@
       color: #ffffff;
     }
 
-    .sw-settings-btn {
+    .top-right-actions {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      margin-left: auto;
+    }
+
+    .top-right-actions.visible {
+      display: flex;
+    }
+
+    .sw-settings-btn,
+    .sw-export-btn {
       flex-shrink: 0;
       background: none;
       border: 1px solid rgba(255, 255, 255, 0.35);
       border-radius: 8px;
-      color: var(--cyan);
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 700;
-      padding: 5px 10px;
+      padding: 5px 9px;
       cursor: pointer;
       white-space: nowrap;
       display: none;
     }
 
-    .sw-settings-btn.visible {
-      display: inline-block;
+    .sw-settings-btn {
+      color: var(--cyan);
     }
 
+    .sw-export-png-btn {
+      color: var(--yellow);
+      border-color: rgba(255, 214, 10, 0.65);
+    }
+
+    .sw-export-excel-btn {
+      color: var(--green);
+      border-color: rgba(48, 209, 88, 0.65);
+    }
+
+    .sw-settings-btn.visible,
+    .sw-export-btn.visible {
+      display: inline-block;
+    }
     .page-view {
       display: none;
       flex-direction: column;
@@ -846,7 +873,8 @@
       .top-bar { min-height: 42px; }
       .seg-control { max-width: 560px; }
       .seg-btn { font-size: 16px; padding: 8px 14px; }
-      .sw-settings-btn { font-size: 16px; padding: 7px 14px; }
+      .sw-settings-btn,
+      .sw-export-btn { font-size: 15px; padding: 7px 12px; }
 
       #page-calc.active { gap: 32px; }
       .wheel-headers { font-size: 18px; margin-bottom: 4px; }
@@ -895,16 +923,19 @@
 <body>
 
   <div class="app-container">
-    <!-- 頂部切換列與碼錶設定鈕 -->
+<!-- 頂部切換列與碼錶右上角按鈕區 -->
     <div class="top-bar">
       <div class="seg-control">
         <button id="tab-calc" class="seg-btn active" type="button">齒比計算</button>
         <button id="tab-sw" class="seg-btn" type="button">迴轉碼錶</button>
         <button id="tab-scorer" class="seg-btn" type="button">分數即時記錄</button>
       </div>
-      <button id="open-sw-settings-btn" class="sw-settings-btn" type="button">設定</button>
+      <div id="top-right-actions" class="top-right-actions">
+        <button id="sw-export-png-btn" class="sw-export-btn sw-export-png-btn" type="button">截圖</button>
+        <button id="sw-export-excel-btn" class="sw-export-btn sw-export-excel-btn" type="button">Excel</button>
+        <button id="open-sw-settings-btn" class="sw-settings-btn" type="button">設定</button>
+      </div>
     </div>
-
     <!-- 頁面 1：RATIOS 齒比計算器 -->
     <div id="page-calc" class="page-view active">
       <div class="wheels-section">
@@ -1133,13 +1164,28 @@
     // ==========================================
     // 2. 頁面切換與分段 4 秒全螢幕控制
     // ==========================================
-    const tabCalcBtn   = document.getElementById("tab-calc");
+const tabCalcBtn   = document.getElementById("tab-calc");
     const tabSwBtn     = document.getElementById("tab-sw");
     const tabScorerBtn = document.getElementById("tab-scorer");
     const pageCalc     = document.getElementById("page-calc");
     const pageSw       = document.getElementById("page-stopwatch");
     const pageScorer   = document.getElementById("page-scorer");
     const openSwSettingsBtn = document.getElementById("open-sw-settings-btn");
+
+    // ★ 新增：抓右上角輸出按鈕與狀態控制
+    const topRightActions   = document.getElementById("top-right-actions");
+    const swExportPngBtn    = document.getElementById("sw-export-png-btn");
+    const swExportExcelBtn  = document.getElementById("sw-export-excel-btn");
+    let lastStoppedResult   = null;
+
+    function updateTopBarButtons() {
+      const isSwTab = pageSw.classList.contains("active");
+      const canExport = isSwTab && swState === "STOPPED" && lastStoppedResult !== null;
+      topRightActions.classList.toggle("visible", isSwTab);
+      openSwSettingsBtn.classList.toggle("visible", isSwTab);
+      swExportPngBtn.classList.toggle("visible", canExport);
+      swExportExcelBtn.classList.toggle("visible", canExport);
+    }
 
     const lapFsOverlay     = document.getElementById("lap-fullscreen-overlay");
     const lapFsNumber      = document.getElementById("lap-fs-number");
@@ -1189,7 +1235,7 @@
       pageSw.classList.toggle("active", target === "sw");
       pageScorer.classList.toggle("active", target === "scorer");
 
-      openSwSettingsBtn.classList.toggle("visible", target === "sw");
+      updateTopBarButtons(); // ★ 原本的 openSwSettingsBtn.classList.toggle(...) 改成這一行
 
       if (target === "calc") {
         syncAllWheelsScroll();
@@ -1516,7 +1562,7 @@
       rafId = requestAnimationFrame(tick);
     }
 
-    function handleStartStopAction(customNowMs) {
+function handleStartStopAction(customNowMs) {
       const now = customNowMs ?? performance.now();
       if (swState === "IDLE" || swState === "STOPPED") {
         if (swState === "STOPPED") resetStopwatch(true);
@@ -1524,6 +1570,8 @@
         startTimeMs = now;
         lapStartMs = now;
         swState = "RUNNING";
+        lastStoppedResult = null; // ★ 新增
+        updateTopBarButtons();    // ★ 新增
         swStartStopText.textContent = "停止";
         swLapResetText.textContent = "分段";
         swTotalCard.classList.remove("visible");
@@ -1557,6 +1605,23 @@
         swTotalSpeed.textContent = `${totalMetrics.speedKmh.toFixed(1)} km/h`;
         swTotalRpm.textContent   = `${totalMetrics.rpm.toFixed(1)} RPM`;
         swTotalCard.classList.add("visible");
+
+        // ★ 新增：紀錄停止當下的成績並顯示右上角「截圖 / Excel」按鈕
+        if (recordedLaps.length > 0) {
+          lastStoppedResult = {
+            date: new Date(),
+            gearText: `${swChainring}t x ${swSprocket}t`,
+            totalNominalDistance,
+            lapCount: recordedLaps.length,
+            totalElapsedSec,
+            totalSpeedKmh: totalMetrics.speedKmh,
+            totalRpm: totalMetrics.rpm,
+            laps: recordedLaps.map((lap) => ({ ...lap }))
+          };
+        } else {
+          lastStoppedResult = null;
+        }
+        updateTopBarButtons();
       }
     }
 
@@ -1565,6 +1630,8 @@
       cancelAnimationFrame(rafId);
       swState = "IDLE";
       recordedLaps = [];
+      lastStoppedResult = null; // ★ 新增
+      updateTopBarButtons();    // ★ 新增
       swStartStopText.textContent = "開始";
       swLapResetText.textContent = "分段";
       swElapsedDisplay.textContent = "00.00";
@@ -1577,7 +1644,6 @@
       if (!silent) playBeep("reset");
       renderLapsList();
     }
-
     function handleLapResetAction(customNowMs) {
       const now = customNowMs ?? performance.now();
       if (swState === "RUNNING") {
@@ -1722,7 +1788,220 @@
 
     updateCalculations();
     updateSwHeader();
+    // ==========================================
+    // 7.5 成績輸出（Excel CSV & 截圖 PNG，100% 離線）
+    // ==========================================
+    function formatExportDate(d) {
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
 
+    function formatFileStamp(d) {
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    }
+
+    function buildExportRows(data) {
+      // 第 1 行：日期｜第 2 行：齒數｜第 3 行：全程距離
+      // 表頭：秒數 / 速度 / 迴轉 / 項目
+      // 接著為全程總計，再往下依序為各分段
+      return [
+        ["日期", formatExportDate(data.date), "", ""],
+        ["齒數", data.gearText, "", ""],
+        ["全程距離", `${data.totalNominalDistance}m (${data.lapCount}圈)`, "", ""],
+        ["秒數", "速度 (km/h)", "迴轉 (RPM)", "項目"],
+        [
+          formatStopwatchSeconds(data.totalElapsedSec),
+          data.totalSpeedKmh.toFixed(1),
+          data.totalRpm.toFixed(1),
+          "全程總計"
+        ],
+        ...data.laps.map((lap) => [
+          lap.lapSec.toFixed(2),
+          lap.speedKmh.toFixed(1),
+          lap.rpm.toFixed(1),
+          `第${lap.lapNumber}段 (${lap.cumDist}m)`
+        ])
+      ];
+    }
+
+    async function saveOrShareFile(blob, filename, shareTitle) {
+      const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
+
+      if (isTouchDevice && typeof navigator.share === "function" && typeof File !== "undefined") {
+        try {
+          const file = new File([blob], filename, { type: blob.type });
+          if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: shareTitle });
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function escapeCsvCell(val) {
+      const str = String(val ?? "");
+      return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    }
+
+    async function exportResultExcel() {
+      if (!lastStoppedResult) return;
+      const rows = buildExportRows(lastStoppedResult);
+      const csvText = "\uFEFF" + rows.map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
+      const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
+      const filename = `迴轉碼錶_${formatFileStamp(lastStoppedResult.date)}.csv`;
+      await saveOrShareFile(blob, filename, "迴轉碼錶成績表格");
+    }
+
+    async function exportResultScreenshot() {
+      if (!lastStoppedResult) return;
+      const data = lastStoppedResult;
+      const dpr = 2;
+      const padX = 28;
+      const padY = 28;
+      const colWidths = [175, 165, 165, 195]; // 秒數 | 速度 | 迴轉 | 項目
+      const tableWidth = colWidths.reduce((sum, w) => sum + w, 0);
+      const canvasWidth = tableWidth + padX * 2;
+
+      const infoRowH = 44;
+      const headerRowH = 46;
+      const totalRowH = 50;
+      const lapRowH = 46;
+      const gapAfterInfo = 14;
+
+      const canvasHeight =
+        padY * 2 +
+        infoRowH * 3 +
+        gapAfterInfo +
+        headerRowH +
+        totalRowH +
+        lapRowH * data.laps.length;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = canvasWidth * dpr;
+      canvas.height = canvasHeight * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      const fontSans = '-apple-system, BlinkMacSystemFont, "PingFang TC", "Helvetica Neue", sans-serif';
+
+      // 白底背景
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+      // 1) 上方 3 行基本資訊（日期、齒數、全程距離）
+      const infoRows = [
+        ["日期", formatExportDate(data.date)],
+        ["齒數", data.gearText],
+        ["全程距離", `${data.totalNominalDistance}m (${data.lapCount}圈)`]
+      ];
+
+      let y = padY;
+      ctx.strokeStyle = "#d1d5db";
+      ctx.lineWidth = 1;
+
+      infoRows.forEach(([label, value], idx) => {
+        ctx.fillStyle = idx % 2 === 0 ? "#f8fafc" : "#ffffff";
+        ctx.fillRect(padX, y, tableWidth, infoRowH);
+        ctx.strokeRect(padX, y, tableWidth, infoRowH);
+
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "left";
+        ctx.font = `700 18px ${fontSans}`;
+        ctx.fillStyle = "#4b5563";
+        ctx.fillText(label, padX + 16, y + infoRowH / 2);
+
+        ctx.font = `700 20px ${fontSans}`;
+        ctx.fillStyle = "#111827";
+        ctx.fillText(value, padX + 140, y + infoRowH / 2);
+
+        y += infoRowH;
+      });
+
+      y += gapAfterInfo;
+
+      // 2) 表格繪製輔助函式
+      function drawTableRow(cells, rowHeight, bgColor, textColor, isBold) {
+        let x = padX;
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(padX, y, tableWidth, rowHeight);
+
+        ctx.font = `${isBold ? "700" : "600"} 18px ${fontSans}`;
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "center";
+
+        cells.forEach((text, i) => {
+          const w = colWidths[i];
+          ctx.strokeStyle = "#d1d5db";
+          ctx.strokeRect(x, y, w, rowHeight);
+          ctx.fillStyle = textColor;
+          ctx.fillText(text, x + w / 2, y + rowHeight / 2);
+          x += w;
+        });
+
+        y += rowHeight;
+      }
+
+      // 表頭
+      drawTableRow(["秒數", "速度 (km/h)", "迴轉 (RPM)", "項目"], headerRowH, "#1f2937", "#ffffff", true);
+
+      // 全程總計行
+      drawTableRow(
+        [
+          `${formatStopwatchSeconds(data.totalElapsedSec)}秒`,
+          data.totalSpeedKmh.toFixed(1),
+          data.totalRpm.toFixed(1),
+          "全程總計"
+        ],
+        totalRowH,
+        "#e8f8ed",
+        "#065f46",
+        true
+      );
+
+      // 各分段行
+      data.laps.forEach((lap, idx) => {
+        drawTableRow(
+          [
+            `${lap.lapSec.toFixed(2)}秒`,
+            lap.speedKmh.toFixed(1),
+            lap.rpm.toFixed(1),
+            `第${lap.lapNumber}段 (${lap.cumDist}m)`
+          ],
+          lapRowH,
+          idx % 2 === 0 ? "#ffffff" : "#f9fafb",
+          "#111827",
+          false
+        );
+      });
+
+      canvas.toBlob(async (blob) => {
+        if (!blob) return;
+        const filename = `迴轉碼錶_${formatFileStamp(data.date)}.png`;
+        await saveOrShareFile(blob, filename, "迴轉碼錶成績截圖");
+      }, "image/png");
+    }
+
+    swExportPngBtn.addEventListener("click", () => {
+      clearFocus();
+      exportResultScreenshot();
+    });
+
+    swExportExcelBtn.addEventListener("click", () => {
+      clearFocus();
+      exportResultExcel();
+    });
     // ==========================================
     // 8. Service Worker 離線快取註冊 (v8)
     // ==========================================
