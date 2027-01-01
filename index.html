@@ -2003,7 +2003,7 @@ function handleStartStopAction(customNowMs) {
       exportResultExcel();
     });
     // ==========================================
-    // 8. Service Worker 離線快取註冊 (v8)
+    // 8. Service Worker 離線快取註冊 (v9)
     // ==========================================
     async function initOfflineSupport() {
       if (!("serviceWorker" in navigator)) return;
@@ -2013,7 +2013,7 @@ function handleStartStopAction(customNowMs) {
         await navigator.serviceWorker.ready;
 
         if ("caches" in window) {
-          const cache = await caches.open("ratios-sw-cache-v8");
+          const cache = await caches.open("ratios-sw-cache-v9");
           await cache.addAll([window.location.href, "./", "./index.html", "./scorer.html"]).catch(() => {});
         }
       } catch (_) {}
